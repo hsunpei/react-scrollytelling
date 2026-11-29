@@ -36,7 +36,9 @@ When `time` is set, `ratio` is ignored:
 ```
 
 `<Video>` re-renders whenever `ratio` or `time` changes.
-To seek from a scroll callback or a frame loop instead, give `VideoWithImperativeHandle` a ref and call `setRatio(ratio)` or `setTime(seconds)` on it:
+To seek from a scroll callback or a frame loop instead, give `VideoWithImperativeHandle` a ref and call `setRatio(ratio)` or `setTime(seconds)` on it.
+The handle seeks as soon as it is called.
+The scroll hooks in `@react-scrollytelling/core` call back at most once a frame; if you call it from raw `scroll` events, throttle them to one a frame with `useRafThrottle`:
 
 ```tsx
 import { useCallback, useRef } from 'react';

@@ -49,6 +49,8 @@ export const ScrollVideo = ({ src }: { src: string }) => {
 - `setRatio(ratio)`: seek to a share of the whole video, from `0` to `1`.
 - `setTime(seconds)`: seek to a time.
 
+The handle seeks as soon as it is called. The scroll hooks in `@react-scrollytelling/core` call back at most once a frame; if you call it from raw `scroll` events, throttle them to one a frame with `useRafThrottle`.
+
 ```tsx
 import { useCallback, useRef } from "react";
 import {
