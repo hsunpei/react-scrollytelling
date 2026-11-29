@@ -261,6 +261,9 @@ importers:
       "@react-scrollytelling/layout":
         specifier: workspace:*
         version: link:../../packages/layout
+      "@react-scrollytelling/video":
+        specifier: workspace:*
+        version: link:../../packages/video
       motion:
         specifier: "catalog:"
         version: 12.34.3(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
@@ -456,9 +459,6 @@ importers:
 
   packages/video:
     dependencies:
-      "@react-scrollytelling/core":
-        specifier: workspace:*
-        version: link:../core
       react:
         specifier: "catalog:"
         version: 19.2.6

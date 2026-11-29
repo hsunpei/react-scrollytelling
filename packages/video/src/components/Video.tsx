@@ -6,8 +6,6 @@ import React, {
   useState,
 } from "react";
 
-import { useRafThrottle } from "@react-scrollytelling/core";
-
 export interface VideoProps {
   /** Source of the mp4 video */
   src: string;
@@ -24,7 +22,12 @@ export interface VideoProps {
   className?: string;
   width: number;
   height: number;
+
+  /** How far into the video to show, from 0 to 1 */
   ratio?: number;
+
+  /** How far into the video to show, in seconds. When set, `ratio` is ignored. */
+  time?: number;
 
   /** Overlay content to show when the video is loading */
   loadingOverlay?: React.ReactNode;
@@ -37,22 +40,28 @@ export const Video = ({
   height,
   thumbnail,
   ratio = 0,
+  time,
   className,
   loadingOverlay,
 }: VideoProps) => {
-  const videoRef = useRef<VideoRef>(null);
+  const handleRef = useRef<VideoRef>(null);
 
   useEffect(() => {
-    // update currentTime when the ratio prop changes
-    if (!videoRef.current) {
+    // update currentTime when the ratio or time prop changes
+    const handle = handleRef.current;
+    if (!handle) {
       return;
     }
-    videoRef.current.setRatio(ratio);
-  }, [ratio]);
+    if (time === undefined) {
+      handle.setRatio(ratio);
+    } else {
+      handle.setTime(time);
+    }
+  }, [ratio, time]);
 
   return (
     <VideoWithImperativeHandle
-      ref={videoRef}
+      ref={handleRef}
       width={width}
       height={height}
       src={src}
@@ -65,8 +74,20 @@ export const Video = ({
 };
 
 export interface VideoRef {
+  /** Seek to a share of the whole video, from 0 to 1. */
   setRatio: (ratio: number) => void;
+
+  /** Seek to a time, in seconds. */
+  setTime: (seconds: number) => void;
 }
+
+/** A position this close to the time last sought, or to the frame showing, is not sought. */
+const SEEK_TOLERANCE_S = 1 / 120;
+
+/** A seek running longer than this no longer holds the next one back. */
+const SEEK_TIMEOUT_MS = 500;
+
+type Position = { time: number } | { ratio: number };
 
 export const VideoWithImperativeHandle = React.memo(
   React.forwardRef<VideoRef, VideoProps>(
@@ -77,30 +98,84 @@ export const VideoWithImperativeHandle = React.memo(
       const videoRef = useRef<HTMLVideoElement>(null);
       const [isLoading, setIsLoading] = useState(true);
 
-      const setVideoRatio = useCallback((ratio: number) => {
-        const videoElement = videoRef.current;
-        if (!videoElement) {
+      /** The newest position asked for. */
+      const wantedRef = useRef<Position | null>(null);
+      /** The time last given to the browser, or null until a source's first seek. */
+      const targetRef = useRef<number | null>(null);
+      const seekStartedRef = useRef(0);
+      const retryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+      const seekRef = useRef<() => void>(() => {});
+
+      /**
+       * Seeks to the newest position asked for, one seek at a time. A seek set
+       * over a running one starts it again, so on a heavy file the picture
+       * would freeze until the scroll stops.
+       */
+      const seek = useCallback(() => {
+        const video = videoRef.current;
+        const wanted = wantedRef.current;
+        if (!video || !wanted || Number.isNaN(video.duration)) return;
+
+        const seconds =
+          "time" in wanted ? wanted.time : wanted.ratio * video.duration;
+        const next = Math.min(Math.max(seconds, 0), video.duration);
+        if (!Number.isFinite(next)) return;
+        // Against the time last sought, since a browser may land slightly off it.
+        const current = targetRef.current ?? video.currentTime;
+        if (Math.abs(current - next) <= SEEK_TOLERANCE_S) return;
+
+        const running = performance.now() - seekStartedRef.current;
+        if (video.seeking && running < SEEK_TIMEOUT_MS) {
+          // seeked normally runs this again; the timer covers a seek that never ends.
+          if (retryRef.current === null) {
+            retryRef.current = setTimeout(() => {
+              retryRef.current = null;
+              seekRef.current();
+            }, SEEK_TIMEOUT_MS - running);
+          }
           return;
         }
 
-        const duration = videoElement.duration;
-        if (isNaN(duration)) return;
-
-        // no requestAnimationFrame here, since setVideoRatio is already throttled with rAF
-        const next = Math.round(ratio * duration * 100) / 100;
-
-        // avoid seeking to the current time again
-        if (videoElement.currentTime !== next) {
-          videoElement.currentTime = next;
-        }
+        video.currentTime = next;
+        targetRef.current = next;
+        seekStartedRef.current = performance.now();
       }, []);
-      const setVideoRatioThrottled = useRafThrottle(setVideoRatio);
 
-      useImperativeHandle(ref, () => {
-        return {
-          setRatio: setVideoRatioThrottled,
+      useEffect(() => {
+        seekRef.current = seek;
+        return () => {
+          if (retryRef.current !== null) clearTimeout(retryRef.current);
+          retryRef.current = null;
         };
-      }, [setVideoRatioThrottled]);
+      }, [seek]);
+
+      // The browser may already be seeking a new source to #t=0.1; that seek
+      // counts as just started.
+      const handleLoadedMetadata = useCallback(() => {
+        targetRef.current = null;
+        seekStartedRef.current = performance.now();
+        seek();
+      }, [seek]);
+
+      const ask = useCallback(
+        (position: Position) => {
+          // Not a position: keep the one already asked for.
+          const value = "time" in position ? position.time : position.ratio;
+          if (!Number.isFinite(value)) return;
+          wantedRef.current = position;
+          seek();
+        },
+        [seek]
+      );
+
+      useImperativeHandle(
+        ref,
+        () => ({
+          setRatio: (ratio) => ask({ ratio }),
+          setTime: (time) => ask({ time }),
+        }),
+        [ask]
+      );
 
       const handleWaiting = useCallback(() => {
         setIsLoading(true);
@@ -110,9 +185,17 @@ export const VideoWithImperativeHandle = React.memo(
         setIsLoading(false);
       }, []);
 
+      // #t=0.1 shows a first frame when there is no thumbnail.
+      const sourceOf = (url: string) =>
+        thumbnail || url.includes("#") ? url : `${url}#t=0.1`;
+      const webm = srcWebm ? sourceOf(srcWebm) : undefined;
+      const mp4 = sourceOf(src);
+
       return (
         <div style={{ position: "relative", width: "100%", height: "100%" }}>
           <video
+            // A changed <source> does not reload a video; a new element does.
+            key={`${webm ?? ""} ${mp4}`}
             ref={videoRef}
             width={width}
             height={height}
@@ -124,17 +207,15 @@ export const VideoWithImperativeHandle = React.memo(
             controls={false}
             // preload the video
             preload="auto"
+            onLoadStart={handleWaiting}
+            onLoadedMetadata={handleLoadedMetadata}
+            onSeeked={seek}
             onWaiting={handleWaiting}
             onCanPlay={handleCanPlay}
             poster={thumbnail}
           >
-            {srcWebm && (
-              <source
-                src={thumbnail ? srcWebm : `${srcWebm}#t=0.1`}
-                type="video/webm"
-              />
-            )}
-            <source src={thumbnail ? src : `${src}#t=0.1`} type="video/mp4" />
+            {webm && <source src={webm} type="video/webm" />}
+            <source src={mp4} type="video/mp4" />
           </video>
           <div style={{ position: "absolute", inset: 0 }}>
             {isLoading && loadingOverlay}

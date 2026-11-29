@@ -1,6 +1,6 @@
 {
   "name": "@react-scrollytelling/video",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Scroll-driven video playback",
   "author": "@hsunpei",
   "license": "MIT",
@@ -45,7 +45,6 @@
     "ts-jest": "catalog:"
   },
   "peerDependencies": {
-    "@react-scrollytelling/core": "workspace:*",
     "react": "catalog:",
     "react-dom": "catalog:"
   }

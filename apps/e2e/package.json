@@ -1,7 +1,7 @@
 {
   "name": "e2e",
   "private": true,
-  "version": "0.5.0",
+  "version": "0.6.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -15,6 +15,7 @@
     "@react-scrollytelling/framer-motion": "workspace:*",
     "@react-scrollytelling/grouped": "workspace:*",
     "@react-scrollytelling/layout": "workspace:*",
+    "@react-scrollytelling/video": "workspace:*",
     "motion": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:"
