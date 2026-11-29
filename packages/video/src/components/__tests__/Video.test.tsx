@@ -206,7 +206,7 @@ describe("seeking through the handle", () => {
     expect(media.writes).toEqual([1, 3]);
   });
 
-  it("seeks again when a new source loads", () => {
+  it("seeks again when the video loads its metadata again", () => {
     const { handle, media } = mountHandle();
     media.load(10);
     handle().setTime(3);
@@ -214,6 +214,51 @@ describe("seeking through the handle", () => {
 
     media.load(12);
     expect(media.writes).toEqual([3, 3]);
+  });
+
+  it("loads a new source in a new element, and seeks it to the position", () => {
+    const ref = createRef<VideoRef>();
+    const view = render(
+      <VideoWithImperativeHandle
+        ref={ref}
+        src="a.mp4"
+        width={320}
+        height={180}
+      />
+    );
+    const before = view.container.querySelector("video")!;
+    const first = fakeMedia(before);
+    first.load(10);
+    ref.current!.setTime(3);
+    first.finishSeek();
+
+    view.rerender(
+      <VideoWithImperativeHandle
+        ref={ref}
+        src="b.mp4"
+        width={320}
+        height={180}
+      />
+    );
+    const after = view.container.querySelector("video")!;
+    expect(after).not.toBe(before);
+    expect(after.querySelector("source")!.getAttribute("src")).toBe(
+      "b.mp4#t=0.1"
+    );
+
+    const second = fakeMedia(after);
+    second.load(12);
+    expect(first.writes).toEqual([3]);
+    expect(second.writes).toEqual([3]);
+  });
+
+  it("keeps a fragment the URL already has", () => {
+    const { container } = render(
+      <VideoWithImperativeHandle src="clip.mp4#t=2" width={320} height={180} />
+    );
+    expect(container.querySelector("source")!.getAttribute("src")).toBe(
+      "clip.mp4#t=2"
+    );
   });
 });
 

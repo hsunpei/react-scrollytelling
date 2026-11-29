@@ -185,9 +185,17 @@ export const VideoWithImperativeHandle = React.memo(
         setIsLoading(false);
       }, []);
 
+      // #t=0.1 shows a first frame when there is no thumbnail.
+      const sourceOf = (url: string) =>
+        thumbnail || url.includes("#") ? url : `${url}#t=0.1`;
+      const webm = srcWebm ? sourceOf(srcWebm) : undefined;
+      const mp4 = sourceOf(src);
+
       return (
         <div style={{ position: "relative", width: "100%", height: "100%" }}>
           <video
+            // A changed <source> does not reload a video; a new element does.
+            key={`${webm ?? ""} ${mp4}`}
             ref={videoRef}
             width={width}
             height={height}
@@ -199,19 +207,15 @@ export const VideoWithImperativeHandle = React.memo(
             controls={false}
             // preload the video
             preload="auto"
+            onLoadStart={handleWaiting}
             onLoadedMetadata={handleLoadedMetadata}
             onSeeked={seek}
             onWaiting={handleWaiting}
             onCanPlay={handleCanPlay}
             poster={thumbnail}
           >
-            {srcWebm && (
-              <source
-                src={thumbnail ? srcWebm : `${srcWebm}#t=0.1`}
-                type="video/webm"
-              />
-            )}
-            <source src={thumbnail ? src : `${src}#t=0.1`} type="video/mp4" />
+            {webm && <source src={webm} type="video/webm" />}
+            <source src={mp4} type="video/mp4" />
           </video>
           <div style={{ position: "absolute", inset: 0 }}>
             {isLoading && loadingOverlay}
