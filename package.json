@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "lerna run dev --stream",
     "start": "pnpm run dev",
-    "docs": "lerna run storybook",
+    "docs": "lerna run dev --stream --scope docs --include-dependencies",
     "build": "lerna run build",
     "build:website": "lerna run build:website",
     "build:apps": "lerna run build:apps",

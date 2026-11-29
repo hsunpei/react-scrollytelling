@@ -10,10 +10,10 @@ It's perfectly suited for content with multiple sections, like visual news, and 
 Copy `.env.example` to `.env` and set up the variables.
 
 ```bash
-yarn dev
+pnpm dev
 ```
 
-Open http://localhost:3600/react-scrollytelling to develop
+Open http://localhost:3600/react-scrollytelling to develop. `pnpm docs` starts only the docs site and the packages it uses, each rebuilt as it changes.
 
 ## E2E test app
 
