@@ -25,6 +25,62 @@ export const StickyVideo = ({ src }: StickyVideoProps) => {
 
 <StickyVideo src="/react-scrollytelling/videos/hotel_de_ville_paris.mp4" />
 
+## Seek to a time
+
+`ratio` maps the scroll to the whole video, from `0` to `1`.
+To show a given moment instead, pass `time`, in seconds.
+When `time` is set, `ratio` is ignored:
+
+```tsx
+<Video src={src} width={width} height={height} time={2 + scrolledRatio * 4} />
+```
+
+`<Video>` re-renders whenever `ratio` or `time` changes.
+To seek from a scroll callback or a frame loop instead, give `VideoWithImperativeHandle` a ref and call `setRatio(ratio)` or `setTime(seconds)` on it:
+
+```tsx
+import { useCallback, useRef } from 'react';
+import { type SectionScrollInfo, useSectionScroll } from '@react-scrollytelling/core';
+import { type VideoRef, VideoWithImperativeHandle } from '@react-scrollytelling/video';
+
+export const ScrollVideo = ({ src }: { src: string }) => {
+  const sectionRef = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<VideoRef>(null);
+
+  // Seconds 2 to 6 over the first half of the section, then it holds.
+  const onScroll = useCallback(({ scrolledRatio }: SectionScrollInfo) => {
+    videoRef.current?.setTime(2 + 4 * Math.min(scrolledRatio * 2, 1));
+  }, []);
+  useSectionScroll(sectionRef, onScroll);
+
+  return (
+    <section ref={sectionRef}>
+      <VideoWithImperativeHandle ref={videoRef} src={src} width={1440} height={810} />
+    </section>
+  );
+};
+```
+
+## One seek at a time
+
+Setting a new time while the browser is still seeking starts the seek again.
+A scroll asks for a new position every animation frame, so on a large video nothing would be shown until the scroll stops.
+
+So the video seeks to the newest position asked for, one seek at a time: a position asked for while a seek is running waits for it to finish.
+A position asked for before the video has loaded is kept until it has.
+
+Frames shown during a 5 s scrub across the whole video, with a new position every animation frame, in Chrome on an Apple-silicon Mac.
+Higher is smoother: a 60 Hz screen shows at most about 300 in 5 s.
+
+| Video | 0.5.0 | 0.6.0 |
+| --- | --- | --- |
+| 720p, a keyframe every 8 frames | 300 | 300 |
+| 1080p, 2 keyframes in 500 frames | 33 | 115 |
+| 4K, a keyframe every 100 frames | 3 | 66 |
+
+A video made for scrubbing, as below, shows every frame either way: each seek ends within a frame.
+In Playwright's WebKit on the same Mac, all three kept up either way.
+
 ## Smooth playback
 
 If the playback is not smooth, try to re-create the video with [a smaller keyframe interval](https://stackoverflow.com/questions/48304359/repeatedly-setting-html5-videos-currenttime-is-jittery-on-chrome-firefox-but-no).
