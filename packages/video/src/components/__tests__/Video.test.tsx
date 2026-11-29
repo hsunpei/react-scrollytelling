@@ -61,6 +61,7 @@ function mountHandle() {
 
 describe("seeking through the handle", () => {
   afterEach(() => {
+    jest.useRealTimers();
     jest.restoreAllMocks();
   });
 
@@ -148,12 +149,19 @@ describe("seeking through the handle", () => {
     expect(media.writes).toEqual([0, 10]);
   });
 
-  it("ignores a position that is not a number", () => {
+  it("ignores a position that is not a finite number, and keeps the one held", () => {
     const { handle, media } = mountHandle();
     media.load(10);
 
     handle().setTime(NaN);
+    handle().setTime(Infinity);
     expect(media.writes).toEqual([]);
+
+    handle().setTime(1);
+    handle().setTime(5);
+    handle().setRatio(NaN);
+    media.finishSeek();
+    expect(media.writes).toEqual([1, 5]);
   });
 
   it("seeks a stream with no length by time, not by ratio", () => {
@@ -165,6 +173,22 @@ describe("seeking through the handle", () => {
 
     handle().setTime(3);
     expect(media.writes).toEqual([3]);
+  });
+
+  it("tries a held position again if the running seek never ends", () => {
+    jest.useFakeTimers({ doNotFake: ["performance"] });
+    const { handle, media } = mountHandle();
+    media.load(10);
+    const now = jest.spyOn(performance, "now").mockReturnValue(1000);
+
+    handle().setTime(1);
+    now.mockReturnValue(1100);
+    handle().setTime(2);
+    expect(media.writes).toEqual([1]);
+
+    now.mockReturnValue(1500);
+    jest.advanceTimersByTime(400);
+    expect(media.writes).toEqual([1, 2]);
   });
 
   it("lets the next position through once a seek has run for half a second", () => {
@@ -228,5 +252,9 @@ describe("seeking through props", () => {
     media.finishSeek();
     move({ ratio: 0.9, time: 4 });
     expect(media.writes).toEqual([2, 4]);
+
+    media.finishSeek();
+    move({ ratio: 0.5 });
+    expect(media.writes).toEqual([2, 4, 5]);
   });
 });

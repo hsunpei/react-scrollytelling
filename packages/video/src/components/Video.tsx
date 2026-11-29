@@ -103,6 +103,8 @@ export const VideoWithImperativeHandle = React.memo(
       /** The time last given to the browser, or null until a source's first seek. */
       const targetRef = useRef<number | null>(null);
       const seekStartedRef = useRef(0);
+      const retryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+      const seekRef = useRef<() => void>(() => {});
 
       /**
        * Seeks to the newest position asked for, one seek at a time. A seek set
@@ -113,12 +115,6 @@ export const VideoWithImperativeHandle = React.memo(
         const video = videoRef.current;
         const wanted = wantedRef.current;
         if (!video || !wanted || Number.isNaN(video.duration)) return;
-        if (
-          video.seeking &&
-          performance.now() - seekStartedRef.current < SEEK_TIMEOUT_MS
-        ) {
-          return;
-        }
 
         const seconds =
           "time" in wanted ? wanted.time : wanted.ratio * video.duration;
@@ -128,10 +124,30 @@ export const VideoWithImperativeHandle = React.memo(
         const current = targetRef.current ?? video.currentTime;
         if (Math.abs(current - next) <= SEEK_TOLERANCE_S) return;
 
+        const running = performance.now() - seekStartedRef.current;
+        if (video.seeking && running < SEEK_TIMEOUT_MS) {
+          // seeked normally runs this again; the timer covers a seek that never ends.
+          if (retryRef.current === null) {
+            retryRef.current = setTimeout(() => {
+              retryRef.current = null;
+              seekRef.current();
+            }, SEEK_TIMEOUT_MS - running);
+          }
+          return;
+        }
+
+        video.currentTime = next;
         targetRef.current = next;
         seekStartedRef.current = performance.now();
-        video.currentTime = next;
       }, []);
+
+      useEffect(() => {
+        seekRef.current = seek;
+        return () => {
+          if (retryRef.current !== null) clearTimeout(retryRef.current);
+          retryRef.current = null;
+        };
+      }, [seek]);
 
       // The browser may already be seeking a new source to #t=0.1; that seek
       // counts as just started.
@@ -143,6 +159,9 @@ export const VideoWithImperativeHandle = React.memo(
 
       const ask = useCallback(
         (position: Position) => {
+          // Not a position: keep the one already asked for.
+          const value = "time" in position ? position.time : position.ratio;
+          if (!Number.isFinite(value)) return;
           wantedRef.current = position;
           seek();
         },
