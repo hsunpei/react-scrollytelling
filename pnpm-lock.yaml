@@ -456,9 +456,6 @@ importers:
 
   packages/video:
     dependencies:
-      "@react-scrollytelling/core":
-        specifier: workspace:*
-        version: link:../core
       react:
         specifier: "catalog:"
         version: 19.2.6

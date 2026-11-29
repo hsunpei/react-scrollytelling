@@ -45,7 +45,6 @@
     "ts-jest": "catalog:"
   },
   "peerDependencies": {
-    "@react-scrollytelling/core": "workspace:*",
     "react": "catalog:",
     "react-dom": "catalog:"
   }

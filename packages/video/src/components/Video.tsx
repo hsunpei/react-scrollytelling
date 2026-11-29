@@ -6,8 +6,6 @@ import React, {
   useState,
 } from "react";
 
-import { useRafThrottle } from "@react-scrollytelling/core";
-
 export interface VideoProps {
   /** Source of the mp4 video */
   src: string;
@@ -24,7 +22,12 @@ export interface VideoProps {
   className?: string;
   width: number;
   height: number;
+
+  /** How far into the video to show, from 0 to 1 */
   ratio?: number;
+
+  /** How far into the video to show, in seconds. When set, `ratio` is ignored. */
+  time?: number;
 
   /** Overlay content to show when the video is loading */
   loadingOverlay?: React.ReactNode;
@@ -37,18 +40,24 @@ export const Video = ({
   height,
   thumbnail,
   ratio = 0,
+  time,
   className,
   loadingOverlay,
 }: VideoProps) => {
   const videoRef = useRef<VideoRef>(null);
 
   useEffect(() => {
-    // update currentTime when the ratio prop changes
-    if (!videoRef.current) {
+    // update currentTime when the ratio or time prop changes
+    const video = videoRef.current;
+    if (!video) {
       return;
     }
-    videoRef.current.setRatio(ratio);
-  }, [ratio]);
+    if (time === undefined) {
+      video.setRatio(ratio);
+    } else {
+      video.setTime(time);
+    }
+  }, [ratio, time]);
 
   return (
     <VideoWithImperativeHandle
@@ -65,8 +74,20 @@ export const Video = ({
 };
 
 export interface VideoRef {
+  /** Seek to a share of the whole video, from 0 to 1. */
   setRatio: (ratio: number) => void;
+
+  /** Seek to a time, in seconds. */
+  setTime: (seconds: number) => void;
 }
+
+/** Closer than this, the frame showing is the one asked for. */
+const SAME_FRAME = 1 / 120;
+
+/** A seek running longer than this no longer holds the next one back. */
+const STUCK_MS = 500;
+
+type Position = { time: number } | { ratio: number };
 
 export const VideoWithImperativeHandle = React.memo(
   React.forwardRef<VideoRef, VideoProps>(
@@ -77,34 +98,58 @@ export const VideoWithImperativeHandle = React.memo(
       const videoRef = useRef<HTMLVideoElement>(null);
       const [isLoading, setIsLoading] = useState(true);
 
-      const setVideoRatio = useCallback((ratio: number) => {
-        const videoElement = videoRef.current;
-        if (!videoElement) {
+      /** The newest position asked for, and the last one dealt with. */
+      const wantedRef = useRef<Position | null>(null);
+      const soughtRef = useRef<Position | null>(null);
+      const seekStartedRef = useRef(0);
+
+      /**
+       * Seeks to the newest position asked for, one seek at a time. A seek set
+       * over a running one starts it again, so on a heavy file the picture
+       * would freeze until the scroll stops.
+       */
+      const seek = useCallback(() => {
+        const video = videoRef.current;
+        const wanted = wantedRef.current;
+        if (!video || !wanted || Number.isNaN(video.duration)) return;
+        if (
+          video.seeking &&
+          performance.now() - seekStartedRef.current < STUCK_MS
+        ) {
           return;
         }
 
-        const duration = videoElement.duration;
-        if (isNaN(duration)) return;
+        const seconds =
+          "time" in wanted ? wanted.time : wanted.ratio * video.duration;
+        const next = Math.min(Math.max(seconds, 0), video.duration);
+        soughtRef.current = wanted;
+        if (!Number.isFinite(next)) return;
+        if (Math.abs(video.currentTime - next) <= SAME_FRAME) return;
 
-        // No inner requestAnimationFrame: the caller is already rAF-throttled,
-        // so scheduling another from inside that frame pushed every seek to
-        // the frame after the one it was computed for.
-        const next = Math.round(ratio * duration * 100) / 100;
-
-        // A seek is decoder work even when it lands on the frame already
-        // showing. The quantisation above is finer than a video frame, so
-        // without this a scrub issues redundant seeks continuously.
-        if (videoElement.currentTime !== next) {
-          videoElement.currentTime = next;
-        }
+        seekStartedRef.current = performance.now();
+        video.currentTime = next;
       }, []);
-      const setVideoRatioThrottled = useRafThrottle(setVideoRatio);
 
-      useImperativeHandle(ref, () => {
-        return {
-          setRatio: setVideoRatioThrottled,
-        };
-      }, [setVideoRatioThrottled]);
+      // Only a position asked for since: a browser may land a hair off the
+      // time it was given, and that must not start another seek.
+      const handleSeeked = useCallback(() => {
+        if (wantedRef.current !== soughtRef.current) seek();
+      }, [seek]);
+
+      useImperativeHandle(
+        ref,
+        () => ({
+          setRatio: (ratio) => {
+            wantedRef.current = { ratio };
+            seek();
+          },
+          setTime: (time) => {
+            wantedRef.current = { time };
+            seek();
+          },
+        }),
+        [seek]
+      );
 
       const handleWaiting = useCallback(() => {
         setIsLoading(true);
@@ -128,6 +173,8 @@ export const VideoWithImperativeHandle = React.memo(
             controls={false}
             // preload the video
             preload="auto"
+            onLoadedMetadata={seek}
+            onSeeked={handleSeeked}
             onWaiting={handleWaiting}
             onCanPlay={handleCanPlay}
             poster={thumbnail}
