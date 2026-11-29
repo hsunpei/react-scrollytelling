@@ -44,24 +44,24 @@ export const Video = ({
   className,
   loadingOverlay,
 }: VideoProps) => {
-  const videoRef = useRef<VideoRef>(null);
+  const handleRef = useRef<VideoRef>(null);
 
   useEffect(() => {
     // update currentTime when the ratio or time prop changes
-    const video = videoRef.current;
-    if (!video) {
+    const handle = handleRef.current;
+    if (!handle) {
       return;
     }
     if (time === undefined) {
-      video.setRatio(ratio);
+      handle.setRatio(ratio);
     } else {
-      video.setTime(time);
+      handle.setTime(time);
     }
   }, [ratio, time]);
 
   return (
     <VideoWithImperativeHandle
-      ref={videoRef}
+      ref={handleRef}
       width={width}
       height={height}
       src={src}
@@ -81,11 +81,11 @@ export interface VideoRef {
   setTime: (seconds: number) => void;
 }
 
-/** Closer than this, the frame showing is the one asked for. */
-const SAME_FRAME = 1 / 120;
+/** A position this close to the time last sought, or to the frame showing, is not sought. */
+const SEEK_TOLERANCE_S = 1 / 120;
 
 /** A seek running longer than this no longer holds the next one back. */
-const STUCK_MS = 500;
+const SEEK_TIMEOUT_MS = 500;
 
 type Position = { time: number } | { ratio: number };
 
@@ -98,9 +98,10 @@ export const VideoWithImperativeHandle = React.memo(
       const videoRef = useRef<HTMLVideoElement>(null);
       const [isLoading, setIsLoading] = useState(true);
 
-      /** The newest position asked for, and the last one dealt with. */
+      /** The newest position asked for. */
       const wantedRef = useRef<Position | null>(null);
-      const soughtRef = useRef<Position | null>(null);
+      /** The time last given to the browser, or null until a source's first seek. */
+      const targetRef = useRef<number | null>(null);
       const seekStartedRef = useRef(0);
 
       /**
@@ -114,7 +115,7 @@ export const VideoWithImperativeHandle = React.memo(
         if (!video || !wanted || Number.isNaN(video.duration)) return;
         if (
           video.seeking &&
-          performance.now() - seekStartedRef.current < STUCK_MS
+          performance.now() - seekStartedRef.current < SEEK_TIMEOUT_MS
         ) {
           return;
         }
@@ -122,33 +123,39 @@ export const VideoWithImperativeHandle = React.memo(
         const seconds =
           "time" in wanted ? wanted.time : wanted.ratio * video.duration;
         const next = Math.min(Math.max(seconds, 0), video.duration);
-        soughtRef.current = wanted;
         if (!Number.isFinite(next)) return;
-        if (Math.abs(video.currentTime - next) <= SAME_FRAME) return;
+        // Against the time last sought, since a browser may land slightly off it.
+        const current = targetRef.current ?? video.currentTime;
+        if (Math.abs(current - next) <= SEEK_TOLERANCE_S) return;
 
+        targetRef.current = next;
         seekStartedRef.current = performance.now();
         video.currentTime = next;
       }, []);
 
-      // Only a position asked for since: a browser may land a hair off the
-      // time it was given, and that must not start another seek.
-      const handleSeeked = useCallback(() => {
-        if (wantedRef.current !== soughtRef.current) seek();
+      // The browser may already be seeking a new source to #t=0.1; that seek
+      // counts as just started.
+      const handleLoadedMetadata = useCallback(() => {
+        targetRef.current = null;
+        seekStartedRef.current = performance.now();
+        seek();
       }, [seek]);
+
+      const ask = useCallback(
+        (position: Position) => {
+          wantedRef.current = position;
+          seek();
+        },
+        [seek]
+      );
 
       useImperativeHandle(
         ref,
         () => ({
-          setRatio: (ratio) => {
-            wantedRef.current = { ratio };
-            seek();
-          },
-          setTime: (time) => {
-            wantedRef.current = { time };
-            seek();
-          },
+          setRatio: (ratio) => ask({ ratio }),
+          setTime: (time) => ask({ time }),
         }),
-        [seek]
+        [ask]
       );
 
       const handleWaiting = useCallback(() => {
@@ -173,8 +180,8 @@ export const VideoWithImperativeHandle = React.memo(
             controls={false}
             // preload the video
             preload="auto"
-            onLoadedMetadata={seek}
-            onSeeked={handleSeeked}
+            onLoadedMetadata={handleLoadedMetadata}
+            onSeeked={seek}
             onWaiting={handleWaiting}
             onCanPlay={handleCanPlay}
             poster={thumbnail}
