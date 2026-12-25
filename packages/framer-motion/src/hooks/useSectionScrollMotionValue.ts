@@ -14,7 +14,7 @@ import { useMotionValue } from "motion/react";
  * @param onScroll - The callback to track the scroll ratio
  */
 export function useSectionScrollMotionValue(
-  sectionRef: React.RefObject<Element>,
+  sectionRef: React.RefObject<Element | null>,
   onScroll?: (scrollInfo: SectionScrollInfo) => void,
   shouldObserve = true,
   options?: IntersectionObserverOptions

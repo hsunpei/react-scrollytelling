@@ -14,8 +14,8 @@ export const TrackedSection = memo(function TrackedSection({
   isFirst,
   isLast,
 }: TrackedSectionProps) {
-  const sectionRef = useRef<HTMLDivElement>(null!);
-  useTrackedSectionScroll(sectionRef as React.RefObject<Element>, sectionID);
+  const sectionRef = useRef<HTMLDivElement>(null);
+  useTrackedSectionScroll(sectionRef, sectionID);
 
   const classNames = [
     "tracked-section",

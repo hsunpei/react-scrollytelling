@@ -8,7 +8,7 @@ export interface StickyContainerTailwindProps {
   overlay?: React.ReactNode;
 
   /** Ref to the background container */
-  backgroundRef?: React.RefObject<HTMLDivElement>;
+  backgroundRef?: React.RefObject<HTMLDivElement | null>;
 
   /** Class name for outer container */
   className?: string;

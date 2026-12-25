@@ -20,7 +20,7 @@ import { useScrollytelling } from "../grouped/useScrollytelling";
  * @param options - The options for the IntersectionObserver
  */
 export function useTrackedSectionScroll(
-  sectionRef: React.RefObject<Element>,
+  sectionRef: React.RefObject<Element | null>,
   sectionID: string,
   onScroll?: (scrollInfo: SectionScrollInfo) => void | undefined,
   shouldObserve = true,
