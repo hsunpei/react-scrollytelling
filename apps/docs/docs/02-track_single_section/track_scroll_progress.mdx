@@ -36,7 +36,7 @@ The `useIntersectionObserver` hook accepts the following parameters:
 
 ```jsx
 export function useSectionScroll(
-  sectionRef: React.RefObject<Element>,
+  sectionRef: React.RefObject<Element | null>,
   onScroll: (scrollInfo: SectionScrollInfo) => void,
   shouldObserve = true,
   options?: IntersectionObserverOptions
