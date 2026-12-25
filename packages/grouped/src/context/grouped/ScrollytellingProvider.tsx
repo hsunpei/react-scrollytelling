@@ -131,6 +131,23 @@ export const ScrollytellingProvider = ({
     };
   }, [handleScrollThrottled]);
 
+  // Measure all the sections again when the page changes height.
+  // A section only notices when its own size changes, not when content above it pushes it down or pulls it up.
+  useEffect(() => {
+    const wrapper = wrapperRef.current;
+    if (!wrapper || typeof ResizeObserver === "undefined") return;
+
+    const observer = new ResizeObserver(() => {
+      trackedSections.remeasureAll();
+      handleScrollThrottled();
+    });
+    observer.observe(wrapper);
+    // for the content above the wrapper
+    observer.observe(document.body);
+
+    return () => observer.disconnect();
+  }, [handleScrollThrottled, trackedSections]);
+
   const onObserve = useCallback(
     ({ isIntersecting }: IntersectionObserverEntry) => {
       // track scrolling only when the section is visible in viewport

@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.6.1](https://github.com/hsunpei/react-scrollytelling/compare/v0.6.0...v0.6.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **grouped:** measure the sections again when the page changes height ([eb15193](https://github.com/hsunpei/react-scrollytelling/commit/eb15193dcab6919ea2b17fd05fa7150904965c7f))
+
+
+
+
+
 # [0.6.0](https://github.com/hsunpei/react-scrollytelling/compare/v0.5.0...v0.6.0) (2026-11-29)
 
 
