@@ -132,6 +132,7 @@ jobs:
 
       # `npm version` also fails on `catalog:`.
       # The canary version is computed from lerna.json and set with `npm pkg set`.
+      # The `g` keeps the version valid when the commit hash is a number that starts with 0.
       - name: 📢 Publish canary release
         if: github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master'
         run: |
@@ -140,7 +141,7 @@ jobs:
           CANARY=$(node -e "
             const v = require('./lerna.json').version.split('.').map(Number);
             v[2] += 1;
-            console.log(\`\${v.join('.')}-ci.\${process.argv[1]}.0\`);
+            console.log(\`\${v.join('.')}-ci.g\${process.argv[1]}.0\`);
           " "$SHORT_SHA")
           echo "Publishing canary $CANARY"
           pnpm -r --filter './packages/*' exec npm pkg set version="$CANARY"

@@ -29,7 +29,9 @@ const examples = new Map();
 for (const readme of globSync("packages/*/README.md", { cwd: root })) {
   const text = readFileSync(path.join(root, readme), "utf8");
 
-  for (const { index, 1: code } of text.matchAll(/^```tsx\n(.*?)^```/gms)) {
+  for (const { index, 1: code } of text.matchAll(
+    /^```tsx\b[^\n]*\n(.*?)^```/gms
+  )) {
     const line = text.slice(0, index).split("\n").length;
     const name = `${readme.replaceAll("/", "-")}-${line}.tsx`;
     const declarations = placeholders
@@ -42,6 +44,10 @@ for (const readme of globSync("packages/*/README.md", { cwd: root })) {
       source: "\n".repeat(line) + code + declarations.join(""),
     });
   }
+}
+
+if (examples.size === 0) {
+  throw new Error("No tsx examples found in the package READMEs");
 }
 
 const host = ts.createCompilerHost(compilerOptions);
