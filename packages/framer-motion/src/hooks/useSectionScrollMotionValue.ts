@@ -5,7 +5,7 @@ import {
   type SectionScrollInfo,
   useSectionScroll,
 } from "@react-scrollytelling/core";
-import { useMotionValue } from "motion/react";
+import { type MotionValue, useMotionValue } from "motion/react";
 
 /**
  * Get the Motion value of the section scroll
@@ -18,7 +18,7 @@ export function useSectionScrollMotionValue(
   onScroll?: (scrollInfo: SectionScrollInfo) => void,
   shouldObserve = true,
   options?: IntersectionObserverOptions
-) {
+): { scrolledRatioMotionValue: MotionValue<number> } {
   const scrolledRatioMotionValue = useMotionValue(0);
 
   const onSectionScroll = useCallback(
