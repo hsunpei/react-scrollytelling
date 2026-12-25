@@ -65,6 +65,7 @@ export function useTrackedSectionScroll(
 
     trackedSections.setSection(sectionID, {
       ...offsets,
+      measure: readOffsets,
       onActiveScroll: onScroll,
     });
   }, [onScroll, readOffsets, sectionID, trackedSections]);

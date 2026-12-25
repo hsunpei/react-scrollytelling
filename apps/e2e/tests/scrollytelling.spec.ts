@@ -191,3 +191,89 @@ test.describe("Scrollytelling grouped sections", () => {
     ).toHaveText("ORANGE");
   });
 });
+
+/** The section whose top passed the viewport bottom last, read from the page itself. */
+async function sectionOnScreen(page: Page) {
+  return page.evaluate(() => {
+    const passed = [...document.querySelectorAll(".tracked-section")].filter(
+      (el) => el.getBoundingClientRect().top <= window.innerHeight
+    );
+    return passed[passed.length - 1]?.id;
+  });
+}
+
+async function activeRatio(page: Page) {
+  const text = await page
+    .locator('[data-testid="active-section-ratio"]')
+    .textContent();
+  return Number(text);
+}
+
+/** Shrink the 120vh spacer above the sections, which is inside the provider. */
+async function shrinkTopSpacer(page: Page) {
+  await page.locator('[data-testid="spacer-top"]').evaluate((spacer) => {
+    spacer.style.height = "10vh";
+  });
+}
+
+test.describe("When the page changes height above the sections", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto("/");
+    await scrollToSectionAndWait(page, "GREEN");
+  });
+
+  test("stays at the same point when content above shrinks", async ({
+    page,
+  }) => {
+    const ratio = await activeRatio(page);
+
+    // The browser scrolls up by as much as the page lost, so GREEN stays where it is on the screen.
+    await shrinkTopSpacer(page);
+    await expect.poll(() => sectionOnScreen(page)).toBe("GREEN");
+    await page.waitForTimeout(300);
+
+    await expect(page.locator('[data-testid="active-section-id"]')).toHaveText(
+      "GREEN"
+    );
+    expect(await activeRatio(page)).toBeCloseTo(ratio, 2);
+  });
+
+  test("stays at the same point when content is added above the provider", async ({
+    page,
+  }) => {
+    const ratio = await activeRatio(page);
+
+    await page.evaluate(() => {
+      const banner = document.createElement("div");
+      banner.style.height = "100vh";
+      document.body.prepend(banner);
+    });
+    await expect.poll(() => sectionOnScreen(page)).toBe("GREEN");
+    await page.waitForTimeout(300);
+
+    await expect(page.locator('[data-testid="active-section-id"]')).toHaveText(
+      "GREEN"
+    );
+    expect(await activeRatio(page)).toBeCloseTo(ratio, 2);
+  });
+
+  test("follows a section that moves while the reader does not scroll", async ({
+    page,
+  }) => {
+    // Some browsers leave the scroll position alone, so the sections slide up without a scroll event.
+    await page.addStyleTag({ content: "* { overflow-anchor: none; }" });
+    const ratio = await activeRatio(page);
+    const scrollY = await page.evaluate(() => window.scrollY);
+
+    // GREEN is 150vh tall, and 110vh more of it passes the bottom of the viewport.
+    await shrinkTopSpacer(page);
+
+    await expect
+      .poll(() => activeRatio(page))
+      .toBeCloseTo(ratio + 110 / 150, 2);
+    await expect(page.locator('[data-testid="active-section-id"]')).toHaveText(
+      "GREEN"
+    );
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
+  });
+});

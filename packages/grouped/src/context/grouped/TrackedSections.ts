@@ -1,6 +1,9 @@
 import { type SectionScrollInfo } from "@react-scrollytelling/core";
 
-import { type TrackedSectionInfo } from "./ScrollytellingContext";
+import {
+  type SectionOffsets,
+  type TrackedSectionInfo,
+} from "./ScrollytellingContext";
 
 /** Stores all the sections in the viewport */
 export class TrackedSections {
@@ -47,10 +50,7 @@ export class TrackedSections {
    * Update the position of a section.
    * It does not add the section to trackedSections, and it keeps the onActiveScroll set by subscribeScroll.
    */
-  updateOffsets = (
-    sectionID: string,
-    offsets: Pick<TrackedSectionInfo, "sectionTop" | "sectionBottom">
-  ) => {
+  updateOffsets = (sectionID: string, offsets: SectionOffsets) => {
     const registered = this.registeredSections.get(sectionID);
     if (registered) {
       Object.assign(registered, offsets);
@@ -60,6 +60,14 @@ export class TrackedSections {
     if (tracked && tracked !== registered) {
       Object.assign(tracked, offsets);
     }
+  };
+
+  /** Measure every mounted section again, including the ones out of the viewport. */
+  remeasureAll = () => {
+    this.registeredSections.forEach(({ measure }, sectionID) => {
+      const offsets = measure?.();
+      if (offsets) this.updateOffsets(sectionID, offsets);
+    });
   };
 
   subscribeScroll = (

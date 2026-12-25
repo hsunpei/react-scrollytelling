@@ -19,12 +19,17 @@ export interface ActiveSectionScrollInfo {
 
 export type ActiveSectionObserver = (info: ActiveSectionScrollInfo) => void;
 
-export interface TrackedSectionInfo {
+export interface SectionOffsets {
   /** Absolute position of the section's top */
   sectionTop: number;
 
   /** Absolute position of the section's bottom */
   sectionBottom: number;
+}
+
+export interface TrackedSectionInfo extends SectionOffsets {
+  /** Reads where the section is now, `null` if it is not on the page */
+  measure?: () => SectionOffsets | null;
 
   /** Getting notified when the section is active & being scrolled */
   onActiveScroll?: (scrollInfo: SectionScrollInfo) => void;
