@@ -37,6 +37,7 @@
     "url": "https://github.com/hsunpei/react-scrollytelling/issues"
   },
   "devDependencies": {
+    "@react-spring/web": "catalog:",
     "@testing-library/dom": "catalog:",
     "@testing-library/jest-dom": "catalog:",
     "@testing-library/react": "catalog:",
@@ -49,7 +50,7 @@
   "peerDependencies": {
     "@react-scrollytelling/core": "workspace:^",
     "@react-scrollytelling/grouped": "workspace:^",
-    "@react-spring/web": "catalog:",
+    "@react-spring/web": "catalog:peers",
     "react": "catalog:peers",
     "react-dom": "catalog:peers"
   }

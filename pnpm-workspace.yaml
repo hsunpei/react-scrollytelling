@@ -21,3 +21,4 @@ catalogs:
     react: ^19.0.0
     react-dom: ^19.0.0
     motion: ^12.34.3 || ^13.0.0 || ^14.0.0 || ^15.0.0
+    "@react-spring/web": ^10.0.3
