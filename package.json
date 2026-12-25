@@ -25,6 +25,7 @@
     "test:watch": "lerna run test:watch",
     "test:e2e": "pnpm --filter e2e run test:e2e",
     "test:e2e:ui": "pnpm --filter e2e run test:e2e:ui",
+    "test:readmes": "node scripts/check-readmes.mjs",
     "versionup": "lerna version --no-git-tag-version",
     "versionup:patch": "lerna version patch --no-git-tag-version",
     "versionup:minor": "lerna version minor --no-git-tag-version",

@@ -38,3 +38,12 @@ To run the tests with Playwright UI:
 ```bash
 pnpm test:e2e:ui
 ```
+
+## README examples
+
+To type-check the examples in the package READMEs:
+
+```bash
+pnpm build
+pnpm test:readmes
+```

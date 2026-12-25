@@ -43,6 +43,8 @@ jobs:
         run: pnpm build
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: 📖 Check README examples
+        run: pnpm test:readmes
       - name: 🧪 Run E2E tests
         run: pnpm test:e2e
         env:
