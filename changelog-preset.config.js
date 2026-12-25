@@ -1,9 +1,9 @@
 'use strict';
 
-const presetPromise = require('conventional-changelog-angular');
+const createPreset = require('conventional-changelog-angular');
 const parserOpts = require('@gitmoji/parser-opts');
 
-module.exports = presetPromise.then(preset => {
+module.exports = createPreset().then(preset => {
   preset.parserOpts = parserOpts;
   if (preset.conventionalChangelog) {
     preset.conventionalChangelog.parserOpts = parserOpts;
