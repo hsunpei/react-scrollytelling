@@ -50,7 +50,7 @@
   "peerDependencies": {
     "@react-scrollytelling/core": "workspace:^",
     "@react-scrollytelling/grouped": "workspace:^",
-    "motion": "catalog:",
+    "motion": "catalog:peers",
     "react": "catalog:peers",
     "react-dom": "catalog:peers"
   }
