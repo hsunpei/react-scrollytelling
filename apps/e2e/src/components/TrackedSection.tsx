@@ -1,4 +1,5 @@
-import { memo, useRef } from "react";
+import { memo, useCallback, useRef } from "react";
+import { type SectionScrollInfo } from "@react-scrollytelling/core";
 import { useTrackedSectionScroll } from "@react-scrollytelling/grouped";
 
 interface TrackedSectionProps {
@@ -15,7 +16,12 @@ export const TrackedSection = memo(function TrackedSection({
   isLast,
 }: TrackedSectionProps) {
   const sectionRef = useRef<HTMLDivElement>(null);
-  useTrackedSectionScroll(sectionRef, sectionID);
+
+  // Written on the element for the tests to read.
+  const onScroll = useCallback(({ scrolledRatio }: SectionScrollInfo) => {
+    sectionRef.current?.setAttribute("data-progress", `${scrolledRatio}`);
+  }, []);
+  useTrackedSectionScroll(sectionRef, sectionID, onScroll);
 
   const classNames = [
     "tracked-section",

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect } from "react";
 
 import {
   DEFAULT_INTERSECTION_OBS_OPTIONS,
@@ -6,6 +6,7 @@ import {
   useIntersectionObserver,
   type SectionScrollInfo,
   getScrollPosition,
+  getSectionScrollInfo,
 } from "@react-scrollytelling/core";
 
 import { useScrollytelling } from "../grouped/useScrollytelling";
@@ -27,22 +28,6 @@ export function useTrackedSectionScroll(
   options: IntersectionObserverOptions = DEFAULT_INTERSECTION_OBS_OPTIONS
 ) {
   const { trackedSections } = useScrollytelling();
-
-  /** Track the scroll progress if onScroll is provided */
-  const scrollInfoRef = useRef<SectionScrollInfo | null>(null);
-
-  // subscribe to the scroll progress,
-  // it will be triggered when the section becomes the active section on screen
-  useEffect(() => {
-    const handleScroll = (info: SectionScrollInfo) => {
-      scrollInfoRef.current = info;
-      if (onScroll) {
-        onScroll(info);
-      }
-    };
-
-    trackedSections.subscribeScroll(sectionID, handleScroll);
-  }, [onScroll, sectionID, trackedSections]);
 
   /** Get the top and bottom position of the section in the page */
   const readOffsets = useCallback(() => {
@@ -115,25 +100,13 @@ export function useTrackedSectionScroll(
       if (isIntersecting) {
         register();
       } else {
-        // notify the scroll progress that isIntersecting = false
-        const {
-          scrolledRatio = 0,
-          scrollBottom = 0,
-          distance = 0,
-        } = scrollInfoRef.current || {};
-
-        if (onScroll) {
-          onScroll({
-            scrolledRatio,
-            scrollBottom,
-            distance,
-            isIntersecting: false,
-          });
-        }
+        // Measure the section again.
+        // It can leave without a last update, e.g. when the page jumps to an anchor.
+        onScroll?.(getSectionScrollInfo(sectionRef, false));
         trackedSections.untrackSection(sectionID);
       }
     },
-    [register, onScroll, sectionID, trackedSections]
+    [register, onScroll, sectionID, sectionRef, trackedSections]
   );
 
   useIntersectionObserver(sectionRef, options, shouldObserve, onObserve);

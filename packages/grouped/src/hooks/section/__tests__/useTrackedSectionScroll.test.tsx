@@ -1,5 +1,9 @@
 import { createRef } from "react";
 import { act, render } from "@testing-library/react";
+import {
+  type SectionScrollInfo,
+  useIntersectionObserver,
+} from "@react-scrollytelling/core";
 
 import { useTrackedSectionScroll } from "../useTrackedSectionScroll";
 import { TrackedSections } from "../../../context/grouped/TrackedSections";
@@ -17,15 +21,11 @@ const mockedUseScrollytelling = useScrollytelling as jest.MockedFunction<
   typeof useScrollytelling
 >;
 
-function mountSection() {
+function mountSection(onScroll?: (scrollInfo: SectionScrollInfo) => void) {
   const ref = createRef<HTMLDivElement>();
 
   const Section = () => {
-    useTrackedSectionScroll(
-      ref as React.RefObject<Element>,
-      "section-1",
-      undefined
-    );
+    useTrackedSectionScroll(ref, "section-1", onScroll);
     return <div ref={ref} />;
   };
 
@@ -148,4 +148,36 @@ describe("a section whose viewport changes height", () => {
     }).not.toThrow();
     expect(trackedSections.getSection("section-1")).toBeUndefined();
   });
+});
+
+describe("a section that leaves the viewport", () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it.each([
+    { side: "top", elementTop: -600, scrolledRatio: 1 },
+    { side: "bottom", elementTop: 600, scrolledRatio: 0 },
+  ])(
+    "gets its final progress when it leaves through the $side",
+    ({ elementTop, scrolledRatio }) => {
+      mockedUseScrollytelling.mockReturnValue({
+        trackedSections: new TrackedSections(),
+      } as ReturnType<typeof useScrollytelling>);
+      const onScroll = jest.fn<void, [SectionScrollInfo]>();
+      setViewportHeight(600, 0);
+      mountSection(onScroll);
+
+      setViewportHeight(600, elementTop);
+      const onObserve = jest.mocked(useIntersectionObserver).mock.lastCall?.[3];
+      onObserve?.(
+        { isIntersecting: false } as IntersectionObserverEntry,
+        jest.fn()
+      );
+
+      expect(onScroll).toHaveBeenLastCalledWith(
+        expect.objectContaining({ scrolledRatio, isIntersecting: false })
+      );
+    }
+  );
 });

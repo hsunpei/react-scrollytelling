@@ -55,7 +55,7 @@ class FakeResizeObserver {
 
 const Section = ({ id, index }: { id: string; index: number }) => {
   const ref = useRef<HTMLDivElement>(null);
-  useTrackedSectionScroll(ref as React.RefObject<Element>, id);
+  useTrackedSectionScroll(ref, id);
   return <div ref={ref} data-index={index} />;
 };
 
