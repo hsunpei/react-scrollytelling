@@ -297,13 +297,6 @@ importers:
         version: 6.4.1(@types/node@25.3.0)(jiti@2.6.1)(lightningcss@1.30.2)(terser@5.46.0)(yaml@2.8.2)
 
   packages/core:
-    dependencies:
-      react:
-        specifier: "catalog:"
-        version: 19.2.6
-      react-dom:
-        specifier: "catalog:"
-        version: 19.2.6(react@19.2.6)
     devDependencies:
       "@testing-library/dom":
         specifier: "catalog:"
@@ -320,6 +313,12 @@ importers:
       jest-environment-jsdom:
         specifier: "catalog:"
         version: 29.7.0
+      react:
+        specifier: "catalog:"
+        version: 19.2.6
+      react-dom:
+        specifier: "catalog:"
+        version: 19.2.6(react@19.2.6)
       ts-jest:
         specifier: "catalog:"
         version: 29.4.6(@babel/core@7.29.0)(@jest/transform@29.7.0)(@jest/types@29.6.3)(babel-jest@29.7.0(@babel/core@7.29.0))(jest-util@29.7.0)(jest@29.7.0(@types/node@25.2.3)(ts-node@10.9.2(@types/node@25.2.3)(typescript@5.9.3)))(typescript@5.9.3)
@@ -332,12 +331,6 @@ importers:
       "@react-scrollytelling/grouped":
         specifier: workspace:*
         version: link:../grouped
-      react:
-        specifier: "catalog:"
-        version: 19.2.6
-      react-dom:
-        specifier: "catalog:"
-        version: 19.2.6(react@19.2.6)
     devDependencies:
       "@testing-library/dom":
         specifier: "catalog:"
@@ -357,6 +350,12 @@ importers:
       motion:
         specifier: "catalog:"
         version: 12.34.3(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+      react:
+        specifier: "catalog:"
+        version: 19.2.6
+      react-dom:
+        specifier: "catalog:"
+        version: 19.2.6(react@19.2.6)
       ts-jest:
         specifier: "catalog:"
         version: 29.4.6(@babel/core@7.29.0)(@jest/transform@29.7.0)(@jest/types@29.6.3)(babel-jest@29.7.0(@babel/core@7.29.0))(jest-util@29.7.0)(jest@29.7.0(@types/node@25.3.0)(ts-node@10.9.2(@types/node@25.3.0)(typescript@5.9.3)))(typescript@5.9.3)
@@ -366,12 +365,6 @@ importers:
       "@react-scrollytelling/core":
         specifier: workspace:*
         version: link:../core
-      react:
-        specifier: "catalog:"
-        version: 19.2.6
-      react-dom:
-        specifier: "catalog:"
-        version: 19.2.6(react@19.2.6)
     devDependencies:
       "@testing-library/dom":
         specifier: "catalog:"
@@ -388,18 +381,17 @@ importers:
       jest-environment-jsdom:
         specifier: "catalog:"
         version: 29.7.0
+      react:
+        specifier: "catalog:"
+        version: 19.2.6
+      react-dom:
+        specifier: "catalog:"
+        version: 19.2.6(react@19.2.6)
       ts-jest:
         specifier: "catalog:"
         version: 29.4.6(@babel/core@7.29.0)(@jest/transform@29.7.0)(@jest/types@29.6.3)(babel-jest@29.7.0(@babel/core@7.29.0))(jest-util@29.7.0)(jest@29.7.0(@types/node@25.3.0)(ts-node@10.9.2(@types/node@25.3.0)(typescript@5.9.3)))(typescript@5.9.3)
 
   packages/layout:
-    dependencies:
-      react:
-        specifier: "catalog:"
-        version: 19.2.6
-      react-dom:
-        specifier: "catalog:"
-        version: 19.2.6(react@19.2.6)
     devDependencies:
       "@testing-library/dom":
         specifier: "catalog:"
@@ -416,6 +408,12 @@ importers:
       jest-environment-jsdom:
         specifier: "catalog:"
         version: 29.7.0
+      react:
+        specifier: "catalog:"
+        version: 19.2.6
+      react-dom:
+        specifier: "catalog:"
+        version: 19.2.6(react@19.2.6)
       ts-jest:
         specifier: "catalog:"
         version: 29.4.6(@babel/core@7.29.0)(@jest/transform@29.7.0)(@jest/types@29.6.3)(babel-jest@29.7.0(@babel/core@7.29.0))(jest-util@29.7.0)(jest@29.7.0(@types/node@25.3.0)(ts-node@10.9.2(@types/node@25.3.0)(typescript@5.9.3)))(typescript@5.9.3)
@@ -431,12 +429,6 @@ importers:
       "@react-spring/web":
         specifier: "catalog:"
         version: 10.0.3(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
-      react:
-        specifier: "catalog:"
-        version: 19.2.6
-      react-dom:
-        specifier: "catalog:"
-        version: 19.2.6(react@19.2.6)
     devDependencies:
       "@testing-library/dom":
         specifier: "catalog:"
@@ -453,18 +445,17 @@ importers:
       jest-environment-jsdom:
         specifier: "catalog:"
         version: 29.7.0
+      react:
+        specifier: "catalog:"
+        version: 19.2.6
+      react-dom:
+        specifier: "catalog:"
+        version: 19.2.6(react@19.2.6)
       ts-jest:
         specifier: "catalog:"
         version: 29.4.6(@babel/core@7.29.0)(@jest/transform@29.7.0)(@jest/types@29.6.3)(babel-jest@29.7.0(@babel/core@7.29.0))(jest-util@29.7.0)(jest@29.7.0(@types/node@25.3.0)(ts-node@10.9.2(@types/node@25.3.0)(typescript@5.9.3)))(typescript@5.9.3)
 
   packages/video:
-    dependencies:
-      react:
-        specifier: "catalog:"
-        version: 19.2.6
-      react-dom:
-        specifier: "catalog:"
-        version: 19.2.6(react@19.2.6)
     devDependencies:
       "@testing-library/dom":
         specifier: "catalog:"
@@ -481,6 +472,12 @@ importers:
       jest-environment-jsdom:
         specifier: "catalog:"
         version: 29.7.0
+      react:
+        specifier: "catalog:"
+        version: 19.2.6
+      react-dom:
+        specifier: "catalog:"
+        version: 19.2.6(react@19.2.6)
       ts-jest:
         specifier: "catalog:"
         version: 29.4.6(@babel/core@7.29.0)(@jest/transform@29.7.0)(@jest/types@29.6.3)(babel-jest@29.7.0(@babel/core@7.29.0))(jest-util@29.7.0)(jest@29.7.0(@types/node@25.3.0)(ts-node@10.9.2(@types/node@25.3.0)(typescript@5.9.3)))(typescript@5.9.3)

@@ -16,3 +16,7 @@ catalogs:
     "@testing-library/jest-dom": ^6.4.8
     "@testing-library/react": ^16.0.0
     "@react-spring/web": ^10.0.3
+  # The versions an app can use the packages with, published as written here.
+  peers:
+    react: ^19.0.0
+    react-dom: ^19.0.0

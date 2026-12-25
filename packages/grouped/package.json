@@ -42,11 +42,13 @@
     "@testing-library/react": "catalog:",
     "jest": "catalog:",
     "jest-environment-jsdom": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
     "ts-jest": "catalog:"
   },
   "peerDependencies": {
     "@react-scrollytelling/core": "workspace:*",
-    "react": "catalog:",
-    "react-dom": "catalog:"
+    "react": "catalog:peers",
+    "react-dom": "catalog:peers"
   }
 }
