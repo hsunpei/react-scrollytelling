@@ -18,10 +18,11 @@ jobs:
   # Runs inside the official Playwright image so the browsers are
   # pre-installed — this avoids the `playwright install` hang on
   # Node 24 (fixed in Playwright >= 1.60.0) and skips the download.
+  # Keep its version the same as `@playwright/test` in apps/e2e.
   e2e:
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/playwright:v1.60.0-noble
+      image: mcr.microsoft.com/playwright:v1.62.1-noble
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
