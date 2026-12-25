@@ -326,10 +326,10 @@ importers:
   packages/framer-motion:
     dependencies:
       "@react-scrollytelling/core":
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../core
       "@react-scrollytelling/grouped":
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../grouped
     devDependencies:
       "@testing-library/dom":
@@ -363,7 +363,7 @@ importers:
   packages/grouped:
     dependencies:
       "@react-scrollytelling/core":
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../core
     devDependencies:
       "@testing-library/dom":
@@ -421,10 +421,10 @@ importers:
   packages/react-spring:
     dependencies:
       "@react-scrollytelling/core":
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../core
       "@react-scrollytelling/grouped":
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../grouped
       "@react-spring/web":
         specifier: "catalog:"

@@ -47,8 +47,8 @@
     "ts-jest": "catalog:"
   },
   "peerDependencies": {
-    "@react-scrollytelling/core": "workspace:*",
-    "@react-scrollytelling/grouped": "workspace:*",
+    "@react-scrollytelling/core": "workspace:^",
+    "@react-scrollytelling/grouped": "workspace:^",
     "@react-spring/web": "catalog:",
     "react": "catalog:peers",
     "react-dom": "catalog:peers"
