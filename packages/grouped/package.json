@@ -1,6 +1,6 @@
 {
   "name": "@react-scrollytelling/grouped",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "Multi-section tracking with active section detection",
   "author": "@hsunpei",
   "license": "MIT",
