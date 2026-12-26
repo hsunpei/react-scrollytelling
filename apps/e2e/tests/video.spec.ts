@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 
-type Who = "handle" | "props";
+type Who = "handle" | "props" | "slow";
 
 /** How long the component lets a running seek hold the next one back. */
 const SEEK_TIMEOUT_MS = 500;
@@ -74,6 +74,18 @@ async function settleOn(page: Page, who: Who, time: number) {
     [`[data-testid="${who}"] video`, time] as const
   );
   await page.waitForTimeout(300);
+}
+
+/** The picture a video shows, as a data URL. */
+function pictureOf(page: Page, who: Who) {
+  return page.evaluate((selector) => {
+    const video = document.querySelector<HTMLVideoElement>(selector)!;
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext("2d")!.drawImage(video, 0, 0);
+    return canvas.toDataURL();
+  }, `[data-testid="${who}"] video`);
 }
 
 async function readLog(page: Page, who: Who): Promise<Log> {
@@ -203,6 +215,44 @@ test.describe("Video seeking", () => {
     ]);
     expect(cutShort(log)).toEqual([]);
   });
+});
+
+test("a position that loads later is shown", async ({ page }) => {
+  await page.goto("/video.html");
+  await page.getByTestId("show-props").click();
+  await page.getByTestId("show-slow").click();
+  await settleOn(page, "props", 1.2);
+  await settleOn(page, "slow", 1.2);
+
+  // Safari can end a seek and still show the first frame, or none.
+  const [first, fast, slow] = await Promise.all([
+    pictureOf(page, "handle"),
+    pictureOf(page, "props"),
+    pictureOf(page, "slow"),
+  ]);
+  expect(fast === first).toBe(false);
+  expect(slow === fast).toBe(true);
+});
+
+test("the loading overlay is there once, until the video has loaded", async ({
+  page,
+}) => {
+  await page.goto("/video.html");
+  await page.getByTestId("props").evaluate((props) => {
+    const seen: boolean[] = [];
+    Object.assign(window, { seen });
+    new MutationObserver(() => {
+      const isShown = props.textContent!.includes("Loading");
+      if (isShown !== seen.at(-1)) seen.push(isShown);
+    }).observe(props, { childList: true, subtree: true });
+  });
+
+  await page.getByTestId("show-props").click();
+  await settleOn(page, "props", 1.2);
+  const seen = await page.evaluate(
+    () => (window as unknown as { seen: boolean[] }).seen
+  );
+  expect(seen).toEqual([true, false]);
 });
 
 test("the loading overlay goes away when the file is missing", async ({

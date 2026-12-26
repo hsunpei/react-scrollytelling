@@ -10,6 +10,9 @@ import {
 /** A 2 s test pattern, WebM because Playwright's Chromium has no H.264. */
 const CLIP = "/scrub.webm";
 
+/** The same clip, which takes two seconds to load. */
+const SLOW_CLIP = "/slow.webm";
+
 /** About a second of a scroll's positions. */
 const STEPS = 60;
 
@@ -86,6 +89,7 @@ function PropsVideo() {
             srcWebm={CLIP}
             width={320}
             height={180}
+            loadingOverlay={<span>Loading</span>}
             {...position}
           />
         )}
@@ -124,6 +128,33 @@ function PropsVideo() {
   );
 }
 
+function SlowVideo() {
+  const [shown, setShown] = useState(false);
+  return (
+    <section data-testid="slow">
+      <h2>Over a slow connection</h2>
+      <div style={{ width: 320, height: 180 }}>
+        {shown && (
+          <Video
+            src={SLOW_CLIP}
+            srcWebm={SLOW_CLIP}
+            width={320}
+            height={180}
+            time={1.2}
+          />
+        )}
+      </div>
+      <button
+        type="button"
+        data-testid="show-slow"
+        onClick={() => setShown(true)}
+      >
+        Show, at 1.2 s
+      </button>
+    </section>
+  );
+}
+
 function MissingVideo() {
   return (
     <section data-testid="missing">
@@ -149,6 +180,7 @@ createRoot(document.getElementById("root")!).render(
       <h1>Video</h1>
       <HandleVideo />
       <PropsVideo />
+      <SlowVideo />
       <MissingVideo />
     </main>
   </StrictMode>

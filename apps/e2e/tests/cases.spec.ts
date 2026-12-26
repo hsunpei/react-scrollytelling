@@ -56,6 +56,22 @@ async function expectRealRatio(page: Page, testId: string, selector: string) {
     .toBeLessThan(0.005);
 }
 
+/** Waits until a component has not rendered for half a second. */
+async function expectRest(page: Page, testId: string) {
+  let before = NaN;
+  await expect
+    .poll(
+      async () => {
+        const renders = await numberOf(page, testId, "data-renders");
+        const isResting = renders === before;
+        before = renders;
+        return isResting;
+      },
+      { intervals: [500] }
+    )
+    .toBe(true);
+}
+
 async function growAbove(page: Page, height: string) {
   await page.getByTestId("above").evaluate((above, value) => {
     above.style.height = value;
@@ -67,11 +83,7 @@ test.describe("A story", () => {
     await openCase(page, "story");
     await scrollInto(page, "#first", 0.5);
     await expectRealRatio(page, "active", "#first");
-    await page.waitForTimeout(300);
-
-    const renders = await numberOf(page, "active", "data-renders");
-    await page.waitForTimeout(500);
-    expect(await numberOf(page, "active", "data-renders")).toBe(renders);
+    await expectRest(page, "active");
   });
 
   test("tells a component that mounts later how far the section is", async ({
@@ -154,6 +166,86 @@ test.describe("A section that appears after the loading", () => {
       await expectRealRatio(page, "single", "#late");
     });
   }
+});
+
+test.describe("A story that changes", () => {
+  test("follows two sections that swap places", async ({ page }) => {
+    await openCase(page, "cards");
+    await scrollInto(page, "#lyon", 0.4);
+    await expect(page.getByTestId("active")).toHaveText("lyon");
+
+    await page.getByTestId("swap").click();
+    await expect(page.getByTestId("active")).toHaveText("paris");
+    await expectRealRatio(page, "active", "#paris");
+    await expectRest(page, "active");
+  });
+
+  test("stays with a section whose content loads again", async ({ page }) => {
+    await openCase(page, "chapter");
+    const { height } = page.viewportSize()!;
+    const active = page.getByTestId("active");
+    // just read, and the next one is still far away
+    await scrollTo(page, 1.6 * height);
+    await expect(active).toHaveText("chapter");
+
+    await page.getByTestId("load").click();
+    await expect(page.getByText("new content")).toBeAttached();
+    await scrollTo(page, 1.7 * height);
+    await page.waitForTimeout(300);
+    await expect(active).toHaveText("chapter");
+  });
+
+  test("keeps the places of sticky sections when a modal locks the page", async ({
+    page,
+  }) => {
+    await openCase(page, "sticky");
+    const { height } = page.viewportSize()!;
+    const active = page.getByTestId("active");
+    // the sections have to be measured before they stick
+    await expectRest(page, "active");
+    await scrollTo(page, 1.5 * height);
+    await expect(active).toHaveText("third");
+
+    // the usual way to keep Safari from scrolling behind a modal
+    await page.evaluate((top) => {
+      const fixed = { position: "fixed", top: `-${top}px`, width: "100%" };
+      Object.assign(document.body.style, fixed);
+    }, 1.5 * height);
+    await page.waitForTimeout(300);
+    await page.evaluate(() => document.body.removeAttribute("style"));
+    await scrollTo(page, 1.5 * height);
+    await page.waitForTimeout(300);
+
+    await scrollTo(page, 0.9 * height);
+    await expect(active).toHaveText("second");
+    await expectRealRatio(page, "active", "#second");
+  });
+});
+
+test.describe("A component comes to rest", () => {
+  test("when its section grows with the progress", async ({ page }) => {
+    await openCase(page, "growing");
+    await scrollInto(page, "[data-testid=growing]", 0.6);
+    await expect
+      .poll(() => numberOf(page, "growing", "data-ratio"))
+      .toBeGreaterThan(0.4);
+    await expectRest(page, "growing");
+  });
+
+  test("when it keeps the entry of an inline callback", async ({ page }) => {
+    await openCase(page, "inline");
+    await expect(page.getByTestId("inline")).toHaveText("in view");
+    await expectRest(page, "inline");
+  });
+
+  test("when it shows its content once, and that is much taller", async ({
+    page,
+  }) => {
+    await openCase(page, "lazy");
+    await scrollInto(page, "[data-testid=lazy]", 0.8);
+    await expectRest(page, "lazy");
+    await expect(page.getByTestId("lazy")).toHaveText("content");
+  });
 });
 
 test("an element that is revealed once stays, also when it renders again", async ({

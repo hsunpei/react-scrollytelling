@@ -1,6 +1,18 @@
-import { StrictMode, type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+  StrictMode,
+  Suspense,
+  use,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { createRoot } from "react-dom/client";
 import {
+  useIntersectionObserver,
   useIntersectionReveal,
   useSectionScrollState,
 } from "@react-scrollytelling/core";
@@ -21,16 +33,29 @@ const Toolbar = ({ children }: { children: ReactNode }) => (
   </div>
 );
 
+/** Counts the renders of a component on its element, for the tests to read. */
+function useRenderCount(ref: RefObject<HTMLElement | null>) {
+  const rendersRef = useRef(0);
+  useEffect(() => {
+    rendersRef.current += 1;
+    ref.current?.setAttribute("data-renders", `${rendersRef.current}`);
+  });
+}
+
 const Section = ({
   id,
   shouldObserve,
+  style,
 }: {
   id: string;
   shouldObserve?: boolean;
+  style?: CSSProperties;
 }) => {
   const ref = useRef<HTMLElement>(null);
   useTrackedSectionScroll(ref, id, undefined, shouldObserve);
-  return <section ref={ref} id={id} className="tracked-section" />;
+  return (
+    <section ref={ref} id={id} className="tracked-section" style={style} />
+  );
 };
 
 /** Its callback is written inline, and makes a new object in every call. */
@@ -44,13 +69,8 @@ const ActiveSection = ({ testId }: { testId: string }) => {
     });
   });
 
-  // Written on the element for the tests to read.
   const ref = useRef<HTMLOutputElement>(null);
-  const rendersRef = useRef(0);
-  useEffect(() => {
-    rendersRef.current += 1;
-    ref.current?.setAttribute("data-renders", `${rendersRef.current}`);
-  });
+  useRenderCount(ref);
 
   return (
     <output
@@ -135,6 +155,133 @@ const RevealOnce = () => {
   );
 };
 
+/** Its second part is only there once half of the first part has been read. */
+const GrowingSection = () => {
+  const ref = useRef<HTMLElement>(null);
+  const { scrolledRatio } = useSectionScrollState(ref);
+  useRenderCount(ref);
+  return (
+    <>
+      <Spacer height="150vh" />
+      <section ref={ref} data-testid="growing" data-ratio={scrolledRatio}>
+        <Spacer height="60vh" />
+        {scrolledRatio > 0.5 && <Spacer height="20vh" />}
+      </section>
+      <Spacer height="150vh" />
+    </>
+  );
+};
+
+/** Its callback is written inline, and keeps the entry in a state. */
+const InlineObserver = () => {
+  const ref = useRef<HTMLDivElement>(null);
+  const [entry, setEntry] = useState<IntersectionObserverEntry | null>(null);
+  useIntersectionObserver(ref, undefined, true, (newest) => setEntry(newest));
+  useRenderCount(ref);
+  return (
+    <div ref={ref} data-testid="inline">
+      {entry?.isIntersecting ? "in view" : "out of view"}
+    </div>
+  );
+};
+
+const HALF = { threshold: 0.5 };
+
+/** Half of the placeholder fits in the viewport, but never half of the content. */
+const LazyContent = () => {
+  const ref = useRef<HTMLDivElement>(null);
+  const [isShown, setIsShown] = useState(false);
+  const onObserve = useCallback(
+    (entry: IntersectionObserverEntry, disconnect: () => void) => {
+      setIsShown(entry.isIntersecting);
+      if (entry.isIntersecting) disconnect();
+    },
+    []
+  );
+  useIntersectionObserver(ref, HALF, true, onObserve);
+  useRenderCount(ref);
+  return (
+    <>
+      <Spacer height="150vh" />
+      <div
+        key={isShown ? "content" : "placeholder"}
+        ref={ref}
+        data-testid="lazy"
+        style={{ height: isShown ? "300vh" : 200 }}
+      >
+        {isShown ? "content" : "placeholder"}
+      </div>
+      <Spacer height="150vh" />
+    </>
+  );
+};
+
+/** Its callback is written inline, and keeps the progress in a state. */
+const Card = ({ id }: { id: string }) => {
+  const ref = useRef<HTMLElement>(null);
+  const [progress, setProgress] = useState(0);
+  useTrackedSectionScroll(ref, id, ({ scrolledRatio }) =>
+    setProgress(scrolledRatio)
+  );
+  return (
+    <section ref={ref} id={id} className="tracked-section">
+      {progress}
+    </section>
+  );
+};
+
+const CardList = () => {
+  const [ids, setIds] = useState(["paris", "lyon"]);
+  return (
+    <ScrollytellingProvider>
+      <Toolbar>
+        <button data-testid="swap" onClick={() => setIds([...ids].reverse())}>
+          Swap
+        </button>
+        <ActiveSection testId="active" />
+      </Toolbar>
+      {ids.map((id) => (
+        <Card key={id} id={id} />
+      ))}
+      <Spacer height="100vh" />
+    </ScrollytellingProvider>
+  );
+};
+
+const Content = ({ loading }: { loading: Promise<void> | null }) => {
+  if (loading) use(loading);
+  return <p>{loading ? "new content" : "content"}</p>;
+};
+
+/** React hides the section while its content is loading again. */
+const Chapter = () => {
+  const ref = useRef<HTMLElement>(null);
+  const [loading, setLoading] = useState<Promise<void> | null>(null);
+  useTrackedSectionScroll(ref, "chapter");
+  const reload = () =>
+    setLoading(new Promise((resolve) => setTimeout(resolve, 200)));
+  return (
+    <>
+      <Toolbar>
+        <button data-testid="load" onClick={reload}>
+          Load
+        </button>
+        <ActiveSection testId="active" />
+      </Toolbar>
+      <Suspense fallback={<Spacer height="150vh" />}>
+        <section ref={ref} id="chapter" className="tracked-section">
+          <Content loading={loading} />
+        </section>
+      </Suspense>
+      <Spacer height="600vh" />
+      <Section id="next-chapter" />
+    </>
+  );
+};
+
+/** Each section covers the one before it. */
+const STICKY = { position: "sticky", top: 0, minHeight: "100vh" } as const;
+
 /** Each case is a page of its own: `cases.html?case=story` */
 const cases: Record<string, ReactNode> = {
   story: <Story />,
@@ -144,6 +291,26 @@ const cases: Record<string, ReactNode> = {
     </ScrollytellingProvider>
   ),
   reveal: <RevealOnce />,
+  growing: <GrowingSection />,
+  inline: <InlineObserver />,
+  lazy: <LazyContent />,
+  cards: <CardList />,
+  chapter: (
+    <ScrollytellingProvider>
+      <Chapter />
+    </ScrollytellingProvider>
+  ),
+  sticky: (
+    <ScrollytellingProvider>
+      <Toolbar>
+        <ActiveSection testId="active" />
+      </Toolbar>
+      <Section id="first" style={STICKY} />
+      <Section id="second" style={STICKY} />
+      <Section id="third" style={STICKY} />
+      <Spacer height="50vh" />
+    </ScrollytellingProvider>
+  ),
 };
 
 const name = new URLSearchParams(window.location.search).get("case") ?? "";
