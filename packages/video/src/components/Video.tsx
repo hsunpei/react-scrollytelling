@@ -189,9 +189,30 @@ export const VideoWithImperativeHandle = React.memo(
         setIsLoading(true);
       }, []);
 
-      const handleCanPlay = useCallback(() => {
+      const handleLoadEnd = useCallback(() => {
         setIsLoading(false);
       }, []);
+
+      // On a page from a server, the video can be loaded before React listens to its events.
+      // A frame later, a new element has left the state it starts in: without a source.
+      useEffect(() => {
+        const frame = requestAnimationFrame(() => {
+          const video = videoRef.current;
+          if (!video) return;
+          const canPlay = video.readyState >= video.HAVE_FUTURE_DATA;
+          const hasFailed = video.networkState === video.NETWORK_NO_SOURCE;
+          if (canPlay || hasFailed) handleLoadEnd();
+        });
+        return () => cancelAnimationFrame(frame);
+      }, [handleLoadEnd]);
+
+      const handleError = useCallback(
+        ({ target, currentTarget }: React.SyntheticEvent) => {
+          // React also passes on the errors of the sources
+          if (target === currentTarget) handleLoadEnd();
+        },
+        [handleLoadEnd]
+      );
 
       // #t=0.1 shows a first frame when there is no thumbnail.
       const sourceOf = (url: string) =>
@@ -220,11 +241,13 @@ export const VideoWithImperativeHandle = React.memo(
             onLoadedData={handleLoadedData}
             onSeeked={seek}
             onWaiting={handleWaiting}
-            onCanPlay={handleCanPlay}
+            onCanPlay={handleLoadEnd}
+            onError={handleError}
             poster={thumbnail}
           >
             {webm && <source src={webm} type="video/webm" />}
-            <source src={mp4} type="video/mp4" />
+            {/* The last source: the browser has nothing left to load after its error. */}
+            <source src={mp4} type="video/mp4" onError={handleLoadEnd} />
           </video>
           <div style={{ position: "absolute", inset: 0 }}>
             {isLoading && loadingOverlay}

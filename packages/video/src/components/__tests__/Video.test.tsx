@@ -1,5 +1,5 @@
 import { createRef } from "react";
-import { fireEvent, render } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 
 import {
   Video,
@@ -333,5 +333,77 @@ describe("seeking through props", () => {
     media.finishSeek();
     move({ ratio: 0.5 });
     expect(media.writes).toEqual([2, 4, 5]);
+  });
+});
+
+describe("the loading overlay", () => {
+  function mountOverlay() {
+    const { container } = render(
+      <Video
+        src="clip.mp4"
+        srcWebm="clip.webm"
+        width={320}
+        height={180}
+        loadingOverlay={<span>Loading</span>}
+      />
+    );
+    return {
+      video: container.querySelector("video")!,
+      sources: Array.from(container.querySelectorAll("source")),
+    };
+  }
+
+  const overlay = () => screen.queryByText("Loading");
+
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  it("is hidden once the video can play", () => {
+    const { video } = mountOverlay();
+    expect(overlay()).not.toBeNull();
+
+    fireEvent.canPlay(video);
+    expect(overlay()).toBeNull();
+  });
+
+  it("is hidden once none of the sources could be loaded", () => {
+    const { sources } = mountOverlay();
+    const [webm, mp4] = sources;
+
+    // the browser tries the next source
+    fireEvent.error(webm!);
+    expect(overlay()).not.toBeNull();
+
+    fireEvent.error(mp4!);
+    expect(overlay()).toBeNull();
+  });
+
+  it.each<[string, "readyState" | "networkState", number]>([
+    ["has loaded", "readyState", HTMLMediaElement.HAVE_FUTURE_DATA],
+    ["has failed", "networkState", HTMLMediaElement.NETWORK_NO_SOURCE],
+  ])("is hidden when the video %s before React", (_, property, value) => {
+    jest.useFakeTimers();
+    jest
+      .spyOn(HTMLMediaElement.prototype, property, "get")
+      .mockReturnValue(value);
+    mountOverlay();
+    act(() => void jest.runAllTimers());
+    expect(overlay()).toBeNull();
+  });
+
+  it("is shown while the video loads", () => {
+    jest.useFakeTimers();
+    mountOverlay();
+    act(() => void jest.runAllTimers());
+    expect(overlay()).not.toBeNull();
+  });
+
+  it("is hidden when the video breaks off", () => {
+    const { video } = mountOverlay();
+
+    fireEvent.error(video);
+    expect(overlay()).toBeNull();
   });
 });
