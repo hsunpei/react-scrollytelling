@@ -17,6 +17,7 @@ import {
 
 import { ActiveSectionObservable } from "./ActiveSectionObservable";
 import {
+  type ActiveSectionScrollInfo,
   type ActiveSectionTracker,
   ScrollytellingContext,
 } from "./ScrollytellingContext";
@@ -51,26 +52,17 @@ export const ScrollytellingProvider = ({
   const activeSectionIdRef = useRef<string | null>(null);
   const activeSectionRatioRef = useRef<number | null>(null);
 
-  /** Record the distance to the bottom of the viewport */
-  const activeSectionBtmDistRef = useRef<number>(Infinity);
+  const activeSectionInfoRef = useRef<ActiveSectionScrollInfo | null>(null);
 
   // It is not throttled because handleScroll calls it, and scroll events already go through handleScrollThrottled.
   // Throttling it again would delay the update by one frame.
   const onActiveSectionUpdate = useCallback(
-    (
-      trackingId: string,
-      scrolledRatio: number,
-      viewportBtmDistance: number
-    ) => {
-      activeSectionIdRef.current = trackingId;
-      activeSectionRatioRef.current = scrolledRatio;
-      activeSectionBtmDistRef.current = viewportBtmDistance;
+    (info: ActiveSectionScrollInfo) => {
+      activeSectionIdRef.current = info.trackingId;
+      activeSectionRatioRef.current = info.scrolledRatio;
+      activeSectionInfoRef.current = info;
 
-      activeSectionObservable.notify({
-        trackingId,
-        scrolledRatio,
-        viewportBtmDistance,
-      });
+      activeSectionObservable.notify(info);
     },
     [activeSectionObservable]
   );
@@ -105,7 +97,11 @@ export const ScrollytellingProvider = ({
       }
 
       // notify the sections tracking the active section
-      onActiveSectionUpdate(activeSectionId!, ratio, distance);
+      onActiveSectionUpdate({
+        trackingId: activeSectionId!,
+        scrolledRatio: ratio,
+        viewportBtmDistance: distance,
+      });
     }
   }, [onActiveSectionUpdate, trackedSections]);
   const handleScrollThrottled = useRafThrottle(handleScroll);
@@ -170,6 +166,7 @@ export const ScrollytellingProvider = ({
     () => ({
       activeSectionIdRef,
       activeSectionRatioRef,
+      activeSectionInfoRef,
       subscribe: activeSectionObservable.subscribe,
       unsubscribe: activeSectionObservable.unsubscribe,
       trackedSections: trackedSections,

@@ -170,6 +170,20 @@ describe("a story whose sections are moved by the content above them", () => {
 });
 
 describe("a component that follows the active section", () => {
+  it("is told where the section is when it mounts after the scroll", () => {
+    const { active, add } = mountStory();
+    const onChange = jest.fn();
+    add(<Observer onChange={onChange} />);
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith({
+      trackingId: "second",
+      scrolledRatio: 0.5,
+      viewportBtmDistance: 500,
+    });
+    expect(onChange).toHaveBeenCalledWith(active());
+  });
+
   it("can keep what it is told in a state with an inline callback", () => {
     const onRender = jest.fn();
     const Inline = () => {
