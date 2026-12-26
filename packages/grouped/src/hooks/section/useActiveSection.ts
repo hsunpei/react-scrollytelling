@@ -11,19 +11,39 @@ import { useNewestCallback } from "../useNewestCallback";
  * @param onActiveSectionChange - The newest callback is always used, so it can be written inline
  */
 export function useActiveSection(onActiveSectionChange: ActiveSectionObserver) {
-  const { subscribe, unsubscribe, activeSectionInfoRef } = useScrollytelling();
+  const {
+    subscribe,
+    unsubscribe,
+    activeSectionIdRef,
+    activeSectionRatioRef,
+    activeSectionInfoRef,
+  } = useScrollytelling();
   const observer = useNewestCallback(onActiveSectionChange);
 
   useEffect(() => {
     subscribe(observer);
 
     // the active section can be known before this component is mounted
-    if (activeSectionInfoRef.current) {
+    if (activeSectionInfoRef?.current) {
       observer(activeSectionInfoRef.current);
+    } else if (activeSectionIdRef.current !== null) {
+      // a context that is made by hand may only have the id and the ratio
+      observer({
+        trackingId: activeSectionIdRef.current,
+        scrolledRatio: activeSectionRatioRef.current ?? 0,
+        viewportBtmDistance: 0,
+      });
     }
 
     return () => {
       unsubscribe(observer);
     };
-  }, [observer, subscribe, unsubscribe, activeSectionInfoRef]);
+  }, [
+    observer,
+    subscribe,
+    unsubscribe,
+    activeSectionIdRef,
+    activeSectionRatioRef,
+    activeSectionInfoRef,
+  ]);
 }

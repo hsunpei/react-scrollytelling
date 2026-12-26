@@ -43,7 +43,7 @@ export interface ActiveSectionTracker {
   activeSectionRatioRef: React.MutableRefObject<number | null>;
 
   /** What the subscribers were last told about the active section */
-  activeSectionInfoRef: React.MutableRefObject<ActiveSectionScrollInfo | null>;
+  activeSectionInfoRef?: React.MutableRefObject<ActiveSectionScrollInfo | null>;
 
   /** For useActiveSection to subscribe */
   subscribe: (obs: ActiveSectionObserver) => void;

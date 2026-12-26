@@ -1,9 +1,13 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { act, fireEvent, render } from "@testing-library/react";
 import { useIntersectionObserver } from "@react-scrollytelling/core";
 
 import { ScrollytellingProvider } from "../ScrollytellingProvider";
-import { type ActiveSectionScrollInfo } from "../ScrollytellingContext";
+import {
+  type ActiveSectionScrollInfo,
+  type ActiveSectionTracker,
+  ScrollytellingContext,
+} from "../ScrollytellingContext";
 import { useActiveSection } from "../../../hooks/section/useActiveSection";
 import { useTrackedSectionScroll } from "../../../hooks/section/useTrackedSectionScroll";
 
@@ -207,6 +211,35 @@ describe("a component that follows the active section", () => {
       viewportBtmDistance: 500,
     });
     expect(onChange).toHaveBeenCalledWith(active());
+  });
+
+  it("works with a context that is made by hand, e.g. in a test", () => {
+    const onChange = jest.fn();
+    const ByHand = ({ activeId }: { activeId: string | null }) => {
+      const value = useMemo(
+        () =>
+          ({
+            activeSectionIdRef: { current: activeId },
+            activeSectionRatioRef: { current: 0.5 },
+            subscribe: jest.fn(),
+            unsubscribe: jest.fn(),
+          }) as unknown as ActiveSectionTracker,
+        [activeId]
+      );
+      return (
+        <ScrollytellingContext.Provider value={value}>
+          <Observer onChange={onChange} />
+        </ScrollytellingContext.Provider>
+      );
+    };
+    const view = render(<ByHand activeId={null} />);
+    expect(onChange).not.toHaveBeenCalled();
+
+    view.rerender(<ByHand activeId="first" />);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ trackingId: "first", scrolledRatio: 0.5 })
+    );
   });
 
   it("can keep what it is told in a state with an inline callback", () => {
