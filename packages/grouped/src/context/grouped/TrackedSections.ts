@@ -63,7 +63,21 @@ export class TrackedSections {
    */
   updateOffsets = (sectionID: string, offsets: SectionOffsets) => {
     this.followWrapper();
+    const before = this.registeredSections.get(sectionID)?.sectionTop;
     this.assignOffsets(sectionID, offsets);
+    if (before === undefined || Math.abs(before - offsets.sectionTop) <= 1) {
+      return;
+    }
+
+    // The section can now be where another one was, e.g. when they swap places.
+    // It goes to the end, to let the other one go first until it is measured too.
+    [this.registeredSections, this.trackedSections].forEach((sections) => {
+      const section = sections.get(sectionID);
+      if (!section) return;
+      sections.delete(sectionID);
+      sections.set(sectionID, section);
+    });
+    this.onNewSectionAdded?.(sectionID);
   };
 
   private assignOffsets = (sectionID: string, offsets: SectionOffsets) => {

@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 
 import {
   DEFAULT_INTERSECTION_OBS_OPTIONS,
@@ -93,6 +93,12 @@ export function useTrackedSectionScroll(
     [readOffsets, register, remeasure, sectionID, trackedSections]
   );
   useElementEffect(sectionRef, shouldObserve ? track : null);
+
+  // A render can move the section without a resize, e.g. when two sections swap places.
+  // It is measured again with a new callback or new options, in every render when they are written inline.
+  useEffect(() => {
+    if (shouldObserve) remeasure();
+  }, [onScroll, options, remeasure, shouldObserve]);
 
   const onObserve = useCallback(
     ({ isIntersecting }: IntersectionObserverEntry) => {

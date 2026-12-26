@@ -303,6 +303,38 @@ describe("sections in a list", () => {
     change(["b", "c", "d"]);
     expect(active()).toMatchObject({ trackingId: "c", scrolledRatio: 0.5 });
   });
+
+  const WithCallback = ({ id, index }: SectionProps) => {
+    const ref = useRef<HTMLDivElement>(null);
+    const [progress, setProgress] = useState(0);
+    useTrackedSectionScroll(ref, id, ({ scrolledRatio }) =>
+      setProgress(scrolledRatio)
+    );
+    return <div ref={ref} data-index={index} data-progress={progress} />;
+  };
+
+  const WithOptions = ({ id, index }: SectionProps) => {
+    const ref = useRef<HTMLDivElement>(null);
+    useTrackedSectionScroll(ref, id, undefined, true, { threshold: 0.5 });
+    return <div ref={ref} data-index={index} />;
+  };
+
+  it.each([
+    ["callback", WithCallback],
+    ["options", WithOptions],
+  ])("can swap places when their %s is written inline", (_, Inline) => {
+    const { active, change } = mountList({
+      names: ["Paris", "Lyon"],
+      children: (name, index) => <Inline key={name} id={name} index={index} />,
+    });
+    expect(active()).toMatchObject({ trackingId: "Lyon", scrolledRatio: 0.5 });
+
+    change(["Lyon", "Paris"]);
+    expect(active()).toMatchObject({ trackingId: "Paris", scrolledRatio: 0.5 });
+
+    change(["Paris", "Lyon"]);
+    expect(active()).toMatchObject({ trackingId: "Lyon", scrolledRatio: 0.5 });
+  });
 });
 
 describe("a component that follows the active section", () => {
