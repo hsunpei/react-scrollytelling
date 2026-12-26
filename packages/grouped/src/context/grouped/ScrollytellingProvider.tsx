@@ -54,6 +54,9 @@ export const ScrollytellingProvider = ({
 
   const activeSectionInfoRef = useRef<ActiveSectionScrollInfo | null>(null);
 
+  /** Where the wrapper was in the page when all the sections were last measured */
+  const wrapperTopRef = useRef(Infinity);
+
   // It is not throttled because handleScroll calls it, and scroll events already go through handleScrollThrottled.
   // Throttling it again would delay the update by one frame.
   const onActiveSectionUpdate = useCallback(
@@ -69,6 +72,15 @@ export const ScrollytellingProvider = ({
 
   const handleScroll = useCallback(() => {
     const { scrollTop, windowHeight } = getScrollPosition();
+
+    // The sections move together with the wrapper.
+    // No observer notices it on a page with a fixed height, e.g. `body { height: 100% }`.
+    const wrapperRect = wrapperRef.current?.getBoundingClientRect();
+    const wrapperTop = (wrapperRect?.top ?? 0) + scrollTop;
+    if (Math.abs(wrapperTop - wrapperTopRef.current) > 1) {
+      wrapperTopRef.current = wrapperTop;
+      trackedSections.remeasureAll();
+    }
 
     const activeSectionId = trackedSections.findClosestToBottomId(
       scrollTop,
@@ -137,9 +149,12 @@ export const ScrollytellingProvider = ({
       trackedSections.remeasureAll();
       handleScrollThrottled();
     });
-    observer.observe(wrapper);
-    // for the content above the wrapper
+    // The page and the elements around the wrapper are for the content above it.
+    // The page alone is not enough, because it can have a fixed height.
     observer.observe(document.body);
+    for (let el: Element | null = wrapper; el; el = el.parentElement) {
+      observer.observe(el);
+    }
 
     return () => observer.disconnect();
   }, [handleScrollThrottled, trackedSections]);

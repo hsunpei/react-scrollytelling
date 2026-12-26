@@ -158,6 +158,31 @@ describe("a story whose sections are moved by the content above them", () => {
     });
   });
 
+  it("measures the sections when the element around the story is resized", () => {
+    const { active, view } = mountStory();
+
+    heightAbove = 2400;
+    FakeResizeObserver.resize(view.container);
+
+    expect(active()).toMatchObject({
+      trackingId: "second",
+      scrolledRatio: 0.1,
+    });
+  });
+
+  it("measures the sections on the next scroll when nothing was resized", () => {
+    // e.g. below a sibling that grows, in a `body` with a fixed height
+    const { active, scrollBy } = mountStory();
+
+    heightAbove = 2400;
+    scrollBy(100);
+
+    expect(active()).toMatchObject({
+      trackingId: "second",
+      scrolledRatio: 0.2,
+    });
+  });
+
   it("stops observing once the story unmounts", () => {
     const { view } = mountStory();
     view.unmount();
