@@ -89,6 +89,22 @@ const SEEK_TIMEOUT_MS = 500;
 
 type Position = { time: number } | { ratio: number };
 
+/** Safari needs this much of a WebM after a position to show its frame. */
+const SAFARI_MARGIN_S = 0.1;
+
+function isWebmInSafari(video: HTMLVideoElement) {
+  const webm = video.querySelector<HTMLSourceElement>("[type='video/webm']");
+  return video.currentSrc === webm?.src && navigator.vendor.startsWith("Apple");
+}
+
+function hasLoaded({ buffered, duration }: HTMLVideoElement, time: number) {
+  const end = Math.min(time + SAFARI_MARGIN_S, duration);
+  for (let i = 0; i < buffered.length; i++) {
+    if (buffered.start(i) <= time && end <= buffered.end(i)) return true;
+  }
+  return false;
+}
+
 export const VideoWithImperativeHandle = React.memo(
   React.forwardRef<VideoRef, VideoProps>(
     (
@@ -124,8 +140,18 @@ export const VideoWithImperativeHandle = React.memo(
         const current = targetRef.current ?? video.currentTime;
         if (Math.abs(current - next) <= SEEK_TOLERANCE_S) return;
 
+        let isBusy = video.seeking;
+        // Safari can show no picture, or an old one, when it seeks in a WebM before
+        // the position or the first frame has loaded. It loads a WebM from the start
+        // on, and progress and suspend run this again.
+        if (isWebmInSafari(video)) {
+          const isLoading = video.networkState === video.NETWORK_LOADING;
+          if (isLoading && !hasLoaded(video, next)) return;
+          isBusy ||= video.readyState < video.HAVE_CURRENT_DATA;
+        }
+
         const running = performance.now() - seekStartedRef.current;
-        if (video.seeking && running < SEEK_TIMEOUT_MS) {
+        if (isBusy && running < SEEK_TIMEOUT_MS) {
           // seeked normally runs this again; the timer covers a seek that never ends.
           if (retryRef.current === null) {
             retryRef.current = setTimeout(() => {
@@ -242,6 +268,8 @@ export const VideoWithImperativeHandle = React.memo(
             onLoadedMetadata={handleLoadedMetadata}
             onLoadedData={handleLoadedData}
             onSeeked={seek}
+            onProgress={seek}
+            onSuspend={seek}
             onWaiting={handleWaiting}
             onCanPlay={handleLoadEnd}
             onError={handleError}

@@ -10,12 +10,23 @@ import {
 
 // jsdom never seeks: here a write to currentTime starts a seek, and finishSeek() ends it.
 function fakeMedia(video: HTMLVideoElement) {
-  const state = { duration: NaN, time: 0, seeking: false };
+  const state = {
+    duration: NaN,
+    time: 0,
+    seeking: false,
+    readyState: 0,
+    loadedTo: 0,
+  };
   const writes: number[] = [];
 
   Object.defineProperties(video, {
     duration: { configurable: true, get: () => state.duration },
     seeking: { configurable: true, get: () => state.seeking },
+    readyState: { configurable: true, get: () => state.readyState },
+    buffered: {
+      configurable: true,
+      get: () => ({ length: 1, start: () => 0, end: () => state.loadedTo }),
+    },
     currentTime: {
       configurable: true,
       get: () => state.time,
@@ -34,6 +45,7 @@ function fakeMedia(video: HTMLVideoElement) {
       state.duration = duration;
       state.time = 0.1;
       state.seeking = seeking;
+      state.readyState = HTMLMediaElement.HAVE_METADATA;
       fireEvent.loadedMetadata(video);
     },
     /** The first frame has loaded. Safari only now starts its seek to #t=0.1, over a running one. */
@@ -42,7 +54,13 @@ function fakeMedia(video: HTMLVideoElement) {
         state.time = 0.1;
         state.seeking = true;
       }
+      state.readyState = HTMLMediaElement.HAVE_CURRENT_DATA;
       fireEvent.loadedData(video);
+    },
+    /** The video has loaded up to this time. */
+    loadMore(loadedTo: number) {
+      state.loadedTo = loadedTo;
+      fireEvent.progress(video);
     },
     /** The running seek ends, on the time it was given unless told otherwise. */
     finishSeek(at = state.time) {
@@ -291,6 +309,95 @@ describe("seeking through the handle", () => {
     expect(container.querySelector("source")!.getAttribute("src")).toBe(
       "clip.mp4#t=2"
     );
+  });
+});
+
+describe("seeking to a time that has not loaded yet", () => {
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  function mountLoading({ vendor = "Apple Computer, Inc.", type = "webm" }) {
+    jest.spyOn(navigator, "vendor", "get").mockReturnValue(vendor);
+    const ref = createRef<VideoRef>();
+    const { container } = render(
+      <VideoWithImperativeHandle
+        ref={ref}
+        src="clip.mp4"
+        srcWebm="clip.webm"
+        width={320}
+        height={180}
+      />
+    );
+    const video = container.querySelector("video")!;
+    const { src } = container.querySelector<HTMLSourceElement>(
+      `[type="video/${type}"]`
+    )!;
+    jest.spyOn(video, "currentSrc", "get").mockReturnValue(src);
+    const networkState = jest
+      .spyOn(video, "networkState", "get")
+      .mockReturnValue(HTMLMediaElement.NETWORK_LOADING);
+
+    const media = fakeMedia(video);
+    ref.current!.setTime(6);
+    media.load(10);
+    return {
+      media,
+      stopLoading: () => {
+        networkState.mockReturnValue(HTMLMediaElement.NETWORK_IDLE);
+        fireEvent.suspend(video);
+      },
+    };
+  }
+
+  it("waits for a WebM in Safari until that time has loaded", () => {
+    const { media } = mountLoading({});
+    media.loadFirstFrame();
+    media.loadMore(6);
+    expect(media.writes).toEqual([]);
+
+    media.loadMore(6.2);
+    expect(media.writes).toEqual([6]);
+  });
+
+  it("waits for the first frame of a WebM in Safari, also when the rest is there", () => {
+    const { media, stopLoading } = mountLoading({});
+    media.loadMore(10);
+    stopLoading();
+    expect(media.writes).toEqual([]);
+
+    media.loadFirstFrame();
+    expect(media.writes).toEqual([6]);
+  });
+
+  it("waits half a second at most when Safari does not load the first frame", () => {
+    jest.useFakeTimers({ doNotFake: ["performance"] });
+    const now = jest.spyOn(performance, "now").mockReturnValue(1000);
+    const { media } = mountLoading({});
+    media.loadMore(10);
+    expect(media.writes).toEqual([]);
+
+    now.mockReturnValue(1500);
+    jest.advanceTimersByTime(500);
+    expect(media.writes).toEqual([6]);
+  });
+
+  it("does not wait any longer when Safari stops loading before that time", () => {
+    const { media, stopLoading } = mountLoading({});
+    media.loadFirstFrame();
+    expect(media.writes).toEqual([]);
+
+    stopLoading();
+    expect(media.writes).toEqual([6]);
+  });
+
+  it.each([
+    ["an MP4 in Safari", { type: "mp4" }],
+    ["a WebM in another browser", { vendor: "Google Inc." }],
+  ])("does not wait for %s, which loads from there on", (_, options) => {
+    const { media } = mountLoading(options);
+    expect(media.writes).toEqual([6]);
   });
 });
 
