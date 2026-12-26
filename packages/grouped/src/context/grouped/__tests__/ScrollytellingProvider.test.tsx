@@ -23,13 +23,18 @@ const SECTION_HEIGHT = 1000;
 /** The height of the content above the first section */
 let heightAbove = 0;
 
+/** Whether the sections have `position: sticky`, and stay at the top of the viewport */
+let isSticky = false;
+
 /** jsdom has no layout, so stack the sections below the content above them */
 function layOutSections() {
   jest
     .spyOn(HTMLElement.prototype, "getBoundingClientRect")
     .mockImplementation(function (this: HTMLElement) {
-      const index = Number(this.dataset.index ?? 0);
-      const top = heightAbove + index * SECTION_HEIGHT - window.scrollY;
+      const { index } = this.dataset;
+      let top =
+        heightAbove + Number(index ?? 0) * SECTION_HEIGHT - window.scrollY;
+      if (isSticky && index) top = Math.max(top, 0);
       return { top, bottom: top + SECTION_HEIGHT } as DOMRect;
     });
 }
@@ -40,7 +45,7 @@ class FakeResizeObserver {
 
   targets = new Set<Element>();
 
-  constructor(private callback: () => void) {
+  constructor(private callback: (entries: { target: Element }[]) => void) {
     FakeResizeObserver.all.push(this);
   }
 
@@ -52,7 +57,7 @@ class FakeResizeObserver {
     act(() => {
       FakeResizeObserver.all
         .filter(({ targets }) => targets.has(element))
-        .forEach(({ callback }) => callback());
+        .forEach(({ callback }) => callback([{ target: element }]));
       jest.runAllTimers();
     });
   }
@@ -135,6 +140,7 @@ beforeEach(() => {
   // the viewport bottom is in the middle of the second section
   heightAbove = 2000;
   window.scrollY = 2900;
+  isSticky = false;
   layOutSections();
 });
 
@@ -208,6 +214,41 @@ describe("a story whose sections are moved by the content above them", () => {
       ...targets,
     ]);
     expect(observed).toEqual([]);
+  });
+});
+
+/** A page that is locked by a modal: it stays where it is, but `scrollY` is 0. */
+function lockPage() {
+  const { scrollY } = window;
+  const changeTo = (y: number, height: number) => {
+    window.scrollY = y;
+    heightAbove = height;
+    // `body` is out of the flow, so only `html` is resized
+    FakeResizeObserver.resize(document.documentElement);
+    fireEvent.scroll(window);
+    act(() => void jest.runAllTimers());
+  };
+  const before = heightAbove;
+  changeTo(0, before - scrollY);
+  return { unlock: () => changeTo(scrollY, before) };
+}
+
+describe("sticky sections that lie on top of each other", () => {
+  beforeEach(() => {
+    isSticky = true;
+  });
+
+  it("stay in their order after a modal has locked the page", () => {
+    const { active, scrollBy } = mountStory();
+    // the third section covers the others
+    scrollBy(1200);
+    expect(active()).toMatchObject({ trackingId: "third", scrolledRatio: 0.7 });
+
+    lockPage().unlock();
+    expect(active()).toMatchObject({ trackingId: "third", scrolledRatio: 0.7 });
+
+    scrollBy(-1000);
+    expect(active()).toMatchObject({ trackingId: "second" });
   });
 });
 

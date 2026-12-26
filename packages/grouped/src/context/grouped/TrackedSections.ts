@@ -17,6 +17,12 @@ export class TrackedSections {
 
   private onNewSectionAdded?: (sectionID: string) => void;
 
+  /** Reads where the wrapper around the sections is in the page */
+  private readWrapperTop?: () => number | null;
+
+  /** Where the wrapper was, for the positions of the sections */
+  private wrapperTop: number | null = null;
+
   constructor({
     onNewSectionAdded,
   }: { onNewSectionAdded?: (sectionID: string) => void } = {}) {
@@ -32,11 +38,16 @@ export class TrackedSections {
     this.onNewSectionAdded = onNewSectionAdded;
   };
 
+  updateReadWrapperTop = (readWrapperTop: () => number | null) => {
+    this.readWrapperTop = readWrapperTop;
+  };
+
   getSection = (sectionID: string) => {
     return this.registeredSections.get(sectionID);
   };
 
   setSection = (sectionID: string, sectionInfo: TrackedSectionInfo) => {
+    this.followWrapper();
     this.registeredSections.set(sectionID, sectionInfo);
     if (!this.trackedSections.has(sectionID)) {
       this.trackedSections.set(sectionID, sectionInfo);
@@ -51,6 +62,11 @@ export class TrackedSections {
    * It does not add the section to trackedSections, and it keeps the onActiveScroll set by subscribeScroll.
    */
   updateOffsets = (sectionID: string, offsets: SectionOffsets) => {
+    this.followWrapper();
+    this.assignOffsets(sectionID, offsets);
+  };
+
+  private assignOffsets = (sectionID: string, offsets: SectionOffsets) => {
     const registered = this.registeredSections.get(sectionID);
     if (registered) {
       Object.assign(registered, offsets);
@@ -64,10 +80,32 @@ export class TrackedSections {
 
   /** Measure every mounted section again, including the ones out of the viewport. */
   remeasureAll = () => {
+    this.followWrapper();
     this.registeredSections.forEach(({ measure }, sectionID) => {
       const offsets = measure?.();
-      if (offsets) this.updateOffsets(sectionID, offsets);
+      if (offsets) this.assignOffsets(sectionID, offsets);
     });
+  };
+
+  /**
+   * Move the sections along with the wrapper, e.g. when content above it changes height.
+   * They are not measured again, because a sticky section can be away from its own place.
+   */
+  followWrapper = () => {
+    const wrapperTop = this.readWrapperTop?.() ?? null;
+    if (wrapperTop === null) return;
+
+    const distance = wrapperTop - (this.wrapperTop ?? wrapperTop);
+    this.wrapperTop = wrapperTop;
+    if (distance === 0) return;
+
+    this.registeredSections.forEach(
+      ({ sectionTop, sectionBottom }, sectionID) =>
+        this.assignOffsets(sectionID, {
+          sectionTop: sectionTop + distance,
+          sectionBottom: sectionBottom + distance,
+        })
+    );
   };
 
   subscribeScroll = (

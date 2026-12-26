@@ -54,9 +54,6 @@ export const ScrollytellingProvider = ({
 
   const activeSectionInfoRef = useRef<ActiveSectionScrollInfo | null>(null);
 
-  /** Where the wrapper was in the page when all the sections were last measured */
-  const wrapperTopRef = useRef(Infinity);
-
   // It is not throttled because handleScroll calls it, and scroll events already go through handleScrollThrottled.
   // Throttling it again would delay the update by one frame.
   const onActiveSectionUpdate = useCallback(
@@ -70,17 +67,17 @@ export const ScrollytellingProvider = ({
     [activeSectionObservable]
   );
 
+  /** Get the top position of the wrapper in the page */
+  const readWrapperTop = useCallback(() => {
+    const rect = wrapperRef.current?.getBoundingClientRect();
+    return rect ? rect.top + getScrollPosition().scrollTop : null;
+  }, []);
+
   const handleScroll = useCallback(() => {
     const { scrollTop, windowHeight } = getScrollPosition();
 
-    // The sections move together with the wrapper.
-    // No observer notices it on a page with a fixed height, e.g. `body { height: 100% }`.
-    const wrapperRect = wrapperRef.current?.getBoundingClientRect();
-    const wrapperTop = (wrapperRect?.top ?? 0) + scrollTop;
-    if (Math.abs(wrapperTop - wrapperTopRef.current) > 1) {
-      wrapperTopRef.current = wrapperTop;
-      trackedSections.remeasureAll();
-    }
+    // No observer notices that the wrapper moves on a page with a fixed height, e.g. `body { height: 100% }`.
+    trackedSections.followWrapper();
 
     const activeSectionId = trackedSections.findClosestToBottomId(
       scrollTop,
@@ -125,9 +122,10 @@ export const ScrollytellingProvider = ({
 
   // Update the onNewSectionAdded callback when handleScrollThrottled changes.
   useEffect(() => {
+    trackedSections.updateReadWrapperTop(readWrapperTop);
     trackedSections.updateOnNewSectionAdded(handleScrollThrottled);
     handleScroll();
-  }, [trackedSections, handleScrollThrottled, handleScroll]);
+  }, [trackedSections, readWrapperTop, handleScrollThrottled, handleScroll]);
 
   // update the active section after the sections are measured again on resize
   useEffect(() => {
@@ -150,8 +148,11 @@ export const ScrollytellingProvider = ({
     const wrapper = wrapperRef.current;
     if (!wrapper || typeof ResizeObserver === "undefined") return;
 
-    const observer = new ResizeObserver(() => {
-      trackedSections.remeasureAll();
+    const observer = new ResizeObserver((entries) => {
+      const isMeasured = ({ target }: ResizeObserverEntry) =>
+        target === wrapper || target === document.body;
+      // the other elements only move the wrapper
+      if (entries.some(isMeasured)) trackedSections.remeasureAll();
       handleScrollThrottled();
     });
     // The page and the elements around the wrapper are for the content above it.
