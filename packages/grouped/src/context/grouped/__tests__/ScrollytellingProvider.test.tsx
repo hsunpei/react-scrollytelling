@@ -1,5 +1,6 @@
-import { useRef } from "react";
-import { act, render } from "@testing-library/react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { act, fireEvent, render } from "@testing-library/react";
+import { useIntersectionObserver } from "@react-scrollytelling/core";
 
 import { ScrollytellingProvider } from "../ScrollytellingProvider";
 import { type ActiveSectionScrollInfo } from "../ScrollytellingContext";
@@ -59,53 +60,75 @@ const Section = ({ id, index }: { id: string; index: number }) => {
   return <div ref={ref} data-index={index} />;
 };
 
-function mountStory() {
-  const onChange = jest.fn<void, [ActiveSectionScrollInfo]>();
-  const Observer = () => {
-    useActiveSection(onChange);
-    return null;
-  };
+const Observer = ({
+  onChange,
+}: {
+  onChange: (info: ActiveSectionScrollInfo) => void;
+}) => {
+  useActiveSection(onChange);
+  return null;
+};
 
-  const view = render(
+function mountStory(children?: ReactNode) {
+  const onChange = jest.fn<void, [ActiveSectionScrollInfo]>();
+  const story = (extra?: ReactNode) => (
     <ScrollytellingProvider>
       <Section id="first" index={0} />
       <Section id="second" index={1} />
       <Section id="third" index={2} />
-      <Observer />
+      <Observer onChange={onChange} />
+      {extra}
     </ScrollytellingProvider>
   );
-  act(() => {
-    jest.runAllTimers();
-  });
+  const runFrames = () => act(() => void jest.runAllTimers());
+
+  const view = render(story(children));
+  runFrames();
+  const wrapper = view.container.firstElementChild!;
 
   return {
     view,
-    wrapper: view.container.firstElementChild!,
+    wrapper,
     /** What the provider last said about the active section */
     active: () => onChange.mock.lastCall?.[0],
+    /** Renders something else after the sections */
+    add: (extra: ReactNode) => view.rerender(story(extra)),
+    scrollBy: (distance: number) => {
+      // the provider follows the scroll once the browser has seen its wrapper
+      const observed = jest
+        .mocked(useIntersectionObserver)
+        .mock.calls.find(([ref]) => ref.current === wrapper);
+      observed?.[3]?.(
+        { isIntersecting: true } as IntersectionObserverEntry,
+        jest.fn()
+      );
+      window.scrollY += distance;
+      fireEvent.scroll(window);
+      runFrames();
+    },
   };
 }
 
+beforeEach(() => {
+  jest.useFakeTimers();
+  FakeResizeObserver.all = [];
+  window.ResizeObserver =
+    FakeResizeObserver as unknown as typeof ResizeObserver;
+  (window as { innerHeight: number }).innerHeight = VIEWPORT_HEIGHT;
+  // the viewport bottom is in the middle of the second section
+  heightAbove = 2000;
+  window.scrollY = 2900;
+  layOutSections();
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
+  jest.useRealTimers();
+  window.scrollY = 0;
+  delete (window as { ResizeObserver?: unknown }).ResizeObserver;
+});
+
 describe("a story whose sections are moved by the content above them", () => {
-  beforeEach(() => {
-    jest.useFakeTimers();
-    FakeResizeObserver.all = [];
-    window.ResizeObserver =
-      FakeResizeObserver as unknown as typeof ResizeObserver;
-    (window as { innerHeight: number }).innerHeight = VIEWPORT_HEIGHT;
-    // the viewport bottom is in the middle of the second section
-    heightAbove = 2000;
-    window.scrollY = 2900;
-    layOutSections();
-  });
-
-  afterEach(() => {
-    jest.restoreAllMocks();
-    jest.useRealTimers();
-    window.scrollY = 0;
-    delete (window as { ResizeObserver?: unknown }).ResizeObserver;
-  });
-
   it("finds the section on the screen after the content above shrinks", () => {
     const { active, wrapper } = mountStory();
     expect(active()).toMatchObject({
@@ -143,5 +166,44 @@ describe("a story whose sections are moved by the content above them", () => {
       ...targets,
     ]);
     expect(observed).toEqual([]);
+  });
+});
+
+describe("a component that follows the active section", () => {
+  it("can keep what it is told in a state with an inline callback", () => {
+    const onRender = jest.fn();
+    const Inline = () => {
+      const [ratio, setRatio] = useState({ of: "", is: 0 });
+      useEffect(() => onRender());
+      useActiveSection(({ trackingId, scrolledRatio }) => {
+        // the limit ends this test if the component never stops rendering
+        if (onRender.mock.calls.length > 100) return;
+        setRatio({ of: trackingId, is: scrolledRatio });
+      });
+      return <output>{`${ratio.of} ${ratio.is}`}</output>;
+    };
+    const { view, scrollBy } = mountStory(<Inline />);
+    expect(view.getByRole("status").textContent).toBe("second 0.5");
+
+    onRender.mockClear();
+    scrollBy(100);
+    expect(view.getByRole("status").textContent).toBe("second 0.6");
+    expect(onRender).toHaveBeenCalledTimes(1);
+  });
+
+  it("is told through its newest callback", () => {
+    const { add, scrollBy } = mountStory();
+    const before = jest.fn();
+    const after = jest.fn();
+    add(<Observer onChange={before} />);
+    before.mockClear();
+
+    add(<Observer onChange={after} />);
+    scrollBy(100);
+
+    expect(before).not.toHaveBeenCalled();
+    expect(after).toHaveBeenLastCalledWith(
+      expect.objectContaining({ scrolledRatio: 0.6 })
+    );
   });
 });

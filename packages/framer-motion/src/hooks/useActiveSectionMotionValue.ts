@@ -12,7 +12,7 @@ import { type MotionValue, useMotionValue } from "motion/react";
  * through ScrollytellingProvider.
  * It invokes the onActiveSectionChange when the active section changes.
  * Returns the Motion value of the section scroll.
- * @param onActiveSectionChange - The callback needs to be memoized
+ * @param onActiveSectionChange - The newest callback is always used, so it can be written inline
  * @returns The trackingId of the active section and the Motion value of the section scroll
  */
 export function useActiveSectionMotionValue(

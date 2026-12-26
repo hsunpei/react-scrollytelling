@@ -2,22 +2,24 @@ import { useEffect } from "react";
 
 import { type ActiveSectionObserver } from "../../context/grouped/ScrollytellingContext";
 import { useScrollytelling } from "../grouped/useScrollytelling";
+import { useNewestCallback } from "../useNewestCallback";
 
 /**
  * Watches for all tracked sections to find the section closet to the bottom of the viewport
  * through ScrollytellingProvider.
  * It invokes the onActiveSectionChange when the active section changes
- * @param onActiveSectionChange - The callback needs to be memoized
+ * @param onActiveSectionChange - The newest callback is always used, so it can be written inline
  */
 export function useActiveSection(onActiveSectionChange: ActiveSectionObserver) {
   const { subscribe, unsubscribe, activeSectionIdRef, activeSectionRatioRef } =
     useScrollytelling();
+  const observer = useNewestCallback(onActiveSectionChange);
 
   useEffect(() => {
-    subscribe(onActiveSectionChange);
+    subscribe(observer);
 
     if (activeSectionIdRef.current !== null) {
-      onActiveSectionChange({
+      observer({
         trackingId: activeSectionIdRef.current,
         scrolledRatio: activeSectionRatioRef.current ?? 0,
         viewportBtmDistance: 0,
@@ -25,10 +27,10 @@ export function useActiveSection(onActiveSectionChange: ActiveSectionObserver) {
     }
 
     return () => {
-      unsubscribe(onActiveSectionChange);
+      unsubscribe(observer);
     };
   }, [
-    onActiveSectionChange,
+    observer,
     subscribe,
     unsubscribe,
     activeSectionIdRef,

@@ -10,6 +10,7 @@ import {
 } from "@react-scrollytelling/core";
 
 import { useScrollytelling } from "../grouped/useScrollytelling";
+import { useNewestCallback } from "../useNewestCallback";
 
 /**
  * Notify ScrollytellingProvider to update the active section
@@ -28,6 +29,7 @@ export function useTrackedSectionScroll(
   options: IntersectionObserverOptions = DEFAULT_INTERSECTION_OBS_OPTIONS
 ) {
   const { trackedSections } = useScrollytelling();
+  const onSectionScroll = useNewestCallback(onScroll);
 
   /** Get the top and bottom position of the section in the page */
   const readOffsets = useCallback(() => {
@@ -51,9 +53,9 @@ export function useTrackedSectionScroll(
     trackedSections.setSection(sectionID, {
       ...offsets,
       measure: readOffsets,
-      onActiveScroll: onScroll,
+      onActiveScroll: onSectionScroll,
     });
-  }, [onScroll, readOffsets, sectionID, trackedSections]);
+  }, [onSectionScroll, readOffsets, sectionID, trackedSections]);
 
   /** Measure the section without adding it to the sections in the viewport */
   const remeasure = useCallback(() => {
@@ -102,11 +104,11 @@ export function useTrackedSectionScroll(
       } else {
         // Measure the section again.
         // It can leave without a last update, e.g. when the page jumps to an anchor.
-        onScroll?.(getSectionScrollInfo(sectionRef, false));
+        onSectionScroll(getSectionScrollInfo(sectionRef, false));
         trackedSections.untrackSection(sectionID);
       }
     },
-    [register, onScroll, sectionID, sectionRef, trackedSections]
+    [register, onSectionScroll, sectionID, sectionRef, trackedSections]
   );
 
   useIntersectionObserver(sectionRef, options, shouldObserve, onObserve);

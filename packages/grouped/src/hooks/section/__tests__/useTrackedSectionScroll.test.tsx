@@ -1,4 +1,4 @@
-import { createRef } from "react";
+import { createRef, useEffect, useState } from "react";
 import { act, render } from "@testing-library/react";
 import {
   type SectionScrollInfo,
@@ -180,4 +180,73 @@ describe("a section that leaves the viewport", () => {
       );
     }
   );
+});
+
+describe("a section that is tracked", () => {
+  let trackedSections: TrackedSections;
+  const tracked = () => trackedSections.getSection("section-1");
+
+  const active: SectionScrollInfo = {
+    isIntersecting: true,
+    scrolledRatio: 0.5,
+    scrollBottom: 600,
+    distance: 300,
+  };
+
+  interface SectionProps {
+    onScroll?: (scrollInfo: SectionScrollInfo) => void;
+  }
+
+  const ref = createRef<HTMLDivElement>();
+  const Section = ({ onScroll }: SectionProps) => {
+    useTrackedSectionScroll(ref, "section-1", onScroll);
+    return <div ref={ref} />;
+  };
+
+  beforeEach(() => {
+    trackedSections = new TrackedSections();
+    mockedUseScrollytelling.mockReturnValue({
+      trackedSections,
+    } as ReturnType<typeof useScrollytelling>);
+    setViewportHeight(600, 0);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it("can keep its progress in a state with an inline callback", () => {
+    const onRender = jest.fn();
+    const Inline = () => {
+      const [progress, setProgress] = useState({ ratio: 0 });
+      useEffect(() => onRender());
+      useTrackedSectionScroll(ref, "section-1", ({ scrolledRatio }) =>
+        setProgress({ ratio: scrolledRatio })
+      );
+      return <div ref={ref}>{progress.ratio}</div>;
+    };
+    render(<Inline />);
+    const before = tracked();
+    const onObserve = jest.mocked(useIntersectionObserver).mock.lastCall?.[3];
+
+    act(() => before?.onActiveScroll?.(active));
+    expect(ref.current?.textContent).toBe("0.5");
+    expect(onRender).toHaveBeenCalledTimes(2);
+    // it is not registered or observed again
+    expect(tracked()).toBe(before);
+    expect(jest.mocked(useIntersectionObserver).mock.lastCall?.[3]).toBe(
+      onObserve
+    );
+  });
+
+  it("calls its newest callback", () => {
+    const before = jest.fn();
+    const after = jest.fn();
+    const view = render(<Section onScroll={before} />);
+    view.rerender(<Section onScroll={after} />);
+
+    tracked()?.onActiveScroll?.(active);
+    expect(before).not.toHaveBeenCalled();
+    expect(after).toHaveBeenCalledWith(active);
+  });
 });
