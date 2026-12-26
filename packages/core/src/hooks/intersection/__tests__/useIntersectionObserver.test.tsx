@@ -133,6 +133,79 @@ describe("the observed element", () => {
     expect(shown()).toBe("out");
   });
 
+  it("is the one of the newest ref, also while that ref is empty", () => {
+    const Tabs = ({ tab }: { tab: "a" | "b" }) => {
+      const a = useRef<HTMLDivElement>(null);
+      const b = useRef<HTMLDivElement>(null);
+      const { isIntersecting } = useIntersectionObserverState(
+        tab === "a" ? a : b
+      );
+      return (
+        <>
+          <div ref={a} data-testid="box" />
+          <output>{isIntersecting ? "in" : "out"}</output>
+        </>
+      );
+    };
+    const view = render(<Tabs tab="a" />);
+    view.rerender(<Tabs tab="b" />);
+
+    FakeIntersectionObserver.see(box(), true);
+    expect(shown()).toBe("out");
+  });
+
+  it("is out of the viewport once it is removed, also after a change of its ref", () => {
+    const Box = ({
+      name,
+      isLoaded = true,
+    }: {
+      name: "a" | "b";
+      isLoaded?: boolean;
+    }) => {
+      const a = useRef<HTMLDivElement>(null);
+      const b = useRef<HTMLDivElement>(null);
+      const ref = name === "a" ? a : b;
+      const { isIntersecting } = useIntersectionObserverState(ref);
+      return (
+        <>
+          {isLoaded && <div ref={ref} data-testid="box" />}
+          <output>{isIntersecting ? "in" : "out"}</output>
+        </>
+      );
+    };
+    const view = render(<Box name="a" />);
+    const removed = box();
+    FakeIntersectionObserver.see(removed, true);
+
+    view.rerender(<Box name="b" />);
+    view.rerender(<Box name="b" isLoaded={false} />);
+    FakeIntersectionObserver.see(removed, false);
+    expect(shown()).toBe("out");
+  });
+
+  it("is told to the newest callback once it is removed", () => {
+    const before = jest.fn();
+    const after = jest.fn();
+    const Box = ({
+      onObserve,
+      isLoaded = true,
+    }: {
+      onObserve: () => void;
+      isLoaded?: boolean;
+    }) => {
+      const ref = useRef<HTMLDivElement>(null);
+      useIntersectionObserver(ref, undefined, true, onObserve);
+      return isLoaded && <div ref={ref} data-testid="box" />;
+    };
+    const view = render(<Box onObserve={before} />);
+    const removed = box();
+    view.rerender(<Box onObserve={after} isLoaded={false} />);
+
+    FakeIntersectionObserver.see(removed, false);
+    expect(before).not.toHaveBeenCalled();
+    expect(after).toHaveBeenCalledTimes(1);
+  });
+
   it("is not observed while `shouldObserve` is false", () => {
     const view = render(<InView shouldObserve={false} />);
     expect(FakeIntersectionObserver.observing).toHaveLength(0);

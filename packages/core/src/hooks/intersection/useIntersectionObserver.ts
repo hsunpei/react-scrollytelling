@@ -17,6 +17,7 @@ type OnObserve = (
 interface Observed {
   observer: IntersectionObserver;
   element: Element;
+  sectionRef: React.RefObject<Element | null>;
   options: IntersectionObserverOptions;
   onObserve?: OnObserve;
 
@@ -61,6 +62,12 @@ export function useIntersectionObserver(
     observed.isStopped = true;
   }, []);
 
+  /** Forgets the element, so that it can be observed again */
+  const stop = useCallback(() => {
+    disconnect();
+    observedRef.current = null;
+  }, [disconnect]);
+
   // Use IntersectionObserver to detect when the section is visible in the viewport.
   // It runs after every render, because a ref does not tell when its element changes.
   useEffect(() => {
@@ -68,37 +75,44 @@ export function useIntersectionObserver(
     if (typeof IntersectionObserver === "undefined") return;
 
     if (!shouldObserve) {
-      disconnect();
-      observedRef.current = null;
+      stop();
       return;
     }
 
     const element = sectionRef.current;
-    // keep observing a removed element, to be told that it left the viewport
-    if (!element) return;
-
     const observed = observedRef.current;
+    const isSameRef = observed?.sectionRef === sectionRef;
+
+    if (!element) {
+      // keep observing a removed element, to be told that it left the viewport
+      if (isSameRef) observed.onObserve = onObserve;
+      else stop();
+      return;
+    }
+
     if (
       observed &&
       observed.onObserve === onObserve &&
       hasSameValues(observed.options, observerOptions) &&
       // `disconnect()` is also for the element that replaces this one
-      (observed.element === element || observed.isStopped)
+      (observed.element === element || (isSameRef && observed.isStopped))
     ) {
+      observed.sectionRef = sectionRef;
       return;
     }
 
-    disconnect();
+    stop();
     const next: Observed = {
       observer: new IntersectionObserver((entries) => {
         // all of them, because an element can enter and leave between two reports
         for (const entry of entries) {
           // Safari can still report after disconnect()
           if (observedRef.current !== next || next.isStopped) return;
-          onObserve?.(entry, disconnect);
+          next.onObserve?.(entry, disconnect);
         }
       }, observerOptions),
       element,
+      sectionRef,
       options: observerOptions,
       onObserve,
       isStopped: false,
@@ -107,12 +121,7 @@ export function useIntersectionObserver(
     next.observer.observe(element);
   });
 
-  useEffect(() => {
-    return () => {
-      disconnect();
-      observedRef.current = null;
-    };
-  }, [disconnect]);
+  useEffect(() => stop, [stop]);
 
   return { disconnect };
 }
