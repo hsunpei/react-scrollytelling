@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.6.3](https://github.com/hsunpei/react-scrollytelling/compare/v0.6.2...v0.6.3) (2026-12-26)
+
+
+### Bug Fixes
+
+* **video:** hide the loading overlay when nothing is loading ([a7100f7](https://github.com/hsunpei/react-scrollytelling/commit/a7100f7c3d48f0e2e348940a9f6416d547e248ea))
+* **video:** keep the start position in Safari ([0b263af](https://github.com/hsunpei/react-scrollytelling/commit/0b263afc9d172cd5a955be7f3e721a257652aeda))
+
+
+
+
+
 ## [0.6.2](https://github.com/hsunpei/react-scrollytelling/compare/v0.6.1...v0.6.2) (2026-12-25)
 
 

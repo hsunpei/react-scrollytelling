@@ -3,6 +3,21 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.6.3](https://github.com/hsunpei/react-scrollytelling/compare/v0.6.2...v0.6.3) (2026-12-26)
+
+
+### Bug Fixes
+
+* **grouped:** follow the sections on a page with a fixed height ([5555cd8](https://github.com/hsunpei/react-scrollytelling/commit/5555cd88ae8a7e0fe1a70af7147dbb76971e7357))
+* **grouped:** leave out sections that are switched off ([062dade](https://github.com/hsunpei/react-scrollytelling/commit/062dadeac643920e64030436f174ddb482adfbad))
+* **grouped:** pass the right distance to a component that mounts later ([7881dcd](https://github.com/hsunpei/react-scrollytelling/commit/7881dcdb690697e6829f0cd725fb18293244ce3e))
+* **grouped:** stop the endless renders with inline callbacks ([1cb5f4c](https://github.com/hsunpei/react-scrollytelling/commit/1cb5f4c4f9de18a67cd0bb93ff79d8cdd573a055))
+* **grouped:** track sections that appear after the first render ([ba60437](https://github.com/hsunpei/react-scrollytelling/commit/ba60437bdb865f3bd94333156ee0b2d2388e68c8))
+
+
+
+
+
 ## [0.6.2](https://github.com/hsunpei/react-scrollytelling/compare/v0.6.1...v0.6.2) (2026-12-25)
 
 

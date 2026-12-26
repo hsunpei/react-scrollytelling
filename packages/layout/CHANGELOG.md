@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.6.3](https://github.com/hsunpei/react-scrollytelling/compare/v0.6.2...v0.6.3) (2026-12-26)
+
+
+### Bug Fixes
+
+* **layout:** measure elements that appear after the first render ([8c768b1](https://github.com/hsunpei/react-scrollytelling/commit/8c768b1e1f0969904a82d3ba66f771398133126e))
+* **layout:** remove the repeated id from StickyContainerTailwind ([1edeedc](https://github.com/hsunpei/react-scrollytelling/commit/1edeedc09ace4ad7a97b8d60602d2542c84c12d7))
+
+
+
+
+
 ## [0.6.2](https://github.com/hsunpei/react-scrollytelling/compare/v0.6.1...v0.6.2) (2026-12-25)
 
 
