@@ -1,7 +1,13 @@
 'use strict';
 
 const createPreset = require('conventional-changelog-angular');
-const parserOpts = require('@gitmoji/parser-opts');
+const gitmojiOpts = require('@gitmoji/parser-opts');
+
+const parserOpts = {
+  ...gitmojiOpts,
+  // Without it, `fix!:` is not a breaking change
+  breakingHeaderPattern: /^\S+\s(\w+)(?:\(([^)]*)\))?!:\s(.*)$/,
+};
 
 module.exports = createPreset().then(preset => {
   preset.parserOpts = parserOpts;
