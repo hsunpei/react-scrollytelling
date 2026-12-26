@@ -380,23 +380,36 @@ describe("the loading overlay", () => {
     expect(overlay()).toBeNull();
   });
 
-  it.each<[string, "readyState" | "networkState", number]>([
-    ["has loaded", "readyState", HTMLMediaElement.HAVE_FUTURE_DATA],
-    ["has failed", "networkState", HTMLMediaElement.NETWORK_NO_SOURCE],
-  ])("is hidden when the video %s before React", (_, property, value) => {
+  type MediaState = Partial<
+    Pick<HTMLMediaElement, "readyState" | "networkState" | "currentSrc">
+  >;
+  const { HAVE_FUTURE_DATA, NETWORK_NO_SOURCE } = HTMLMediaElement;
+
+  function mountOverlayWith(state: MediaState) {
     jest.useFakeTimers();
-    jest
-      .spyOn(HTMLMediaElement.prototype, property, "get")
-      .mockReturnValue(value);
+    for (const [property, value] of Object.entries(state)) {
+      jest
+        .spyOn(HTMLMediaElement.prototype, property as keyof MediaState, "get")
+        .mockReturnValue(value);
+    }
     mountOverlay();
     act(() => void jest.runAllTimers());
+  }
+
+  it.each<[string, MediaState]>([
+    ["has loaded", { readyState: HAVE_FUTURE_DATA }],
+    ["has failed", { networkState: NETWORK_NO_SOURCE, currentSrc: "clip.mp4" }],
+  ])("is hidden when the video %s before React", (_, state) => {
+    mountOverlayWith(state);
     expect(overlay()).toBeNull();
   });
 
-  it("is shown while the video loads", () => {
-    jest.useFakeTimers();
-    mountOverlay();
-    act(() => void jest.runAllTimers());
+  it.each<[string, MediaState]>([
+    ["loads", {}],
+    // In Chromium a new video starts in the same state as one that has failed.
+    ["looks for its source", { networkState: NETWORK_NO_SOURCE }],
+  ])("is shown while the video %s", (_, state) => {
+    mountOverlayWith(state);
     expect(overlay()).not.toBeNull();
   });
 

@@ -194,13 +194,15 @@ export const VideoWithImperativeHandle = React.memo(
       }, []);
 
       // On a page from a server, the video can be loaded before React listens to its events.
-      // A frame later, a new element has left the state it starts in: without a source.
       useEffect(() => {
         const frame = requestAnimationFrame(() => {
           const video = videoRef.current;
           if (!video) return;
           const canPlay = video.readyState >= video.HAVE_FUTURE_DATA;
-          const hasFailed = video.networkState === video.NETWORK_NO_SOURCE;
+          // A new video may still have no source either, but it has not tried one.
+          const hasFailed =
+            video.networkState === video.NETWORK_NO_SOURCE &&
+            video.currentSrc !== "";
           if (canPlay || hasFailed) handleLoadEnd();
         });
         return () => cancelAnimationFrame(frame);
