@@ -19,7 +19,7 @@ import { useNewestCallback } from "../useNewestCallback";
  * @param sectionRef - The reference to the section element
  * @param sectionID - The tracking ID of the section
  * @param onScroll - The callback to track the scroll ratio
- * @param shouldObserve - Whether the underlying IntersectionObserver should be active
+ * @param shouldObserve - Whether to track the section
  * @param options - The options for the IntersectionObserver
  */
 export function useTrackedSectionScroll(
@@ -92,7 +92,7 @@ export function useTrackedSectionScroll(
     },
     [register, remeasure, sectionID, trackedSections]
   );
-  useElementEffect(sectionRef, track);
+  useElementEffect(sectionRef, shouldObserve ? track : null);
 
   const onObserve = useCallback(
     ({ isIntersecting }: IntersectionObserverEntry) => {

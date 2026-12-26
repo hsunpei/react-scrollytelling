@@ -195,12 +195,17 @@ describe("a section that is tracked", () => {
 
   interface SectionProps {
     isLoaded?: boolean;
+    shouldObserve?: boolean;
     onScroll?: (scrollInfo: SectionScrollInfo) => void;
   }
 
   const ref = createRef<HTMLDivElement>();
-  const Section = ({ isLoaded = true, onScroll }: SectionProps) => {
-    useTrackedSectionScroll(ref, "section-1", onScroll);
+  const Section = ({
+    isLoaded = true,
+    shouldObserve,
+    onScroll,
+  }: SectionProps) => {
+    useTrackedSectionScroll(ref, "section-1", onScroll, shouldObserve);
     return isLoaded && <div ref={ref} />;
   };
 
@@ -227,6 +232,17 @@ describe("a section that is tracked", () => {
     expect(tracked()?.sectionBottom).toBe(500);
 
     view.rerender(<Section isLoaded={false} />);
+    expect(tracked()).toBeUndefined();
+  });
+
+  it("is left out while `shouldObserve` is false", () => {
+    const view = render(<Section shouldObserve={false} />);
+    expect(tracked()).toBeUndefined();
+
+    view.rerender(<Section shouldObserve />);
+    expect(tracked()).toBeDefined();
+
+    view.rerender(<Section shouldObserve={false} />);
     expect(tracked()).toBeUndefined();
   });
 
