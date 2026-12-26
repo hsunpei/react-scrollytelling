@@ -1,7 +1,7 @@
 import { createRef } from "react";
 import { renderHook } from "@testing-library/react";
 
-import { useSectionScroll } from "../useSectionScroll";
+import { type SectionScrollInfo, useSectionScroll } from "../useSectionScroll";
 
 let observed: ((entry: IntersectionObserverEntry) => void) | null = null;
 
@@ -108,10 +108,11 @@ class FakeResizeObserver {
 describe("useSectionScroll progress", () => {
   let section: HTMLElement;
   let sectionTop: number;
+  let sectionHeight: number;
 
-  /** The section is 1000 px tall. Its progress is told on the next frame. */
+  /** Its progress is told on the next frame. */
   function mountSection(shouldObserve = true) {
-    const onScroll = jest.fn();
+    const onScroll = jest.fn<void, [SectionScrollInfo]>();
     const view = renderHook(
       (props) =>
         useSectionScroll({ current: section }, onScroll, props.shouldObserve),
@@ -146,8 +147,9 @@ describe("useSectionScroll progress", () => {
     section = document.createElement("section");
     document.body.append(section);
     sectionTop = 100;
+    sectionHeight = 1000;
     section.getBoundingClientRect = () =>
-      ({ top: sectionTop, height: 1000 }) as DOMRect;
+      ({ top: sectionTop, height: sectionHeight }) as DOMRect;
   });
 
   afterEach(() => {
@@ -162,7 +164,10 @@ describe("useSectionScroll progress", () => {
       "a mobile browser hides its toolbars",
       () => window.visualViewport?.dispatchEvent(new Event("resize")),
     ],
-    ["the section changes height", () => FakeResizeObserver.resize(section)],
+    [
+      "the section is resized and moves",
+      () => FakeResizeObserver.resize(section),
+    ],
     [
       "content above it changes height",
       () => FakeResizeObserver.resize(document.body),
@@ -177,6 +182,40 @@ describe("useSectionScroll progress", () => {
     change();
     jest.runAllTimers();
     expect(ratio()).toBe(0.3);
+  });
+
+  it("waits for the next scroll when only the height of the section changes", () => {
+    const { onScroll, ratio } = mountSection();
+    enterViewport(true, section);
+    jest.runAllTimers();
+
+    // the height can depend on the progress, e.g. with content that appears halfway
+    sectionHeight = 2000;
+    FakeResizeObserver.resize(section);
+    jest.runAllTimers();
+    expect(onScroll).toHaveBeenCalledTimes(1);
+
+    window.dispatchEvent(new Event("scroll"));
+    jest.runAllTimers();
+    expect(ratio()).toBe(0.25);
+  });
+
+  it("settles when the section moves with its own progress", () => {
+    const { onScroll } = mountSection();
+    // e.g. with a banner above it that appears halfway
+    onScroll.mockImplementation(({ scrolledRatio }) => {
+      sectionTop = scrolledRatio < 0.5 ? 100 : 200;
+    });
+    enterViewport(true, section);
+
+    // the limit ends this test if it never settles
+    for (let i = 0; i < 500; i++) {
+      const before = sectionTop;
+      jest.runAllTimers();
+      if (sectionTop === before) break;
+      FakeResizeObserver.resize(document.body);
+    }
+    expect(onScroll.mock.calls.length).toBeLessThan(20);
   });
 
   it("is left alone by a resize when the section is out of the viewport", () => {

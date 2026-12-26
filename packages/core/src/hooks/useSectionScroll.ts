@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { clampScrolledRatio, getScrollPosition } from "../utils";
+import { createLoopGuard } from "../utils/loopGuard";
 import {
   type IntersectionObserverOptions,
   useIntersectionObserver,
@@ -45,6 +46,14 @@ export function getSectionScrollInfo(
   return { scrolledRatio: ratio, scrollBottom, distance, isIntersecting };
 }
 
+/** Where the section is in the page, in whole pixels */
+function getSectionTop({ scrollBottom, distance }: SectionScrollInfo) {
+  return Math.round(scrollBottom - distance);
+}
+
+/** How often a section can move back to the same place, before it counts as a loop */
+const MAX_RETURNS = 5;
+
 /**
  * When the section is visible in the viewport
  * his hook will pass the ratio of the section that is above the bottom of the viewport
@@ -60,9 +69,13 @@ export function useSectionScroll(
   shouldObserve = true,
   options?: IntersectionObserverOptions
 ) {
+  /** Where the section was in the page when `onScroll` was last called */
+  const sectionTopRef = useRef(0);
+
   const handleScroll = useCallback(
     (isIntersecting: boolean) => {
       const scrollInfo = getSectionScrollInfo(sectionRef, isIntersecting);
+      sectionTopRef.current = getSectionTop(scrollInfo);
       onScroll(scrollInfo);
     },
     [sectionRef, onScroll]
@@ -75,6 +88,18 @@ export function useSectionScroll(
    */
   const isIntersectingRef = useRef(false);
   const resizeObserverRef = useRef<ResizeObserver | null>(null);
+  const [isLoop] = useState(() => createLoopGuard(MAX_RETURNS));
+
+  // Content that depends on the progress can resize or move the section in turn.
+  // A new height waits for the next scroll, and a section that goes back and forth is left where it is.
+  // Otherwise the component would never stop rendering.
+  const onPageResize = useRafThrottle(() => {
+    if (!isIntersectingRef.current) return;
+
+    const sectionTop = getSectionTop(getSectionScrollInfo(sectionRef, true));
+    if (sectionTop === sectionTopRef.current || isLoop(`${sectionTop}`)) return;
+    handleScroll(true);
+  });
 
   const onObserve = useCallback(
     ({ isIntersecting, target }: IntersectionObserverEntry) => {
@@ -110,7 +135,7 @@ export function useSectionScroll(
     window.visualViewport?.addEventListener("resize", listener);
 
     if (typeof ResizeObserver !== "undefined") {
-      resizeObserverRef.current = new ResizeObserver(listener);
+      resizeObserverRef.current = new ResizeObserver(() => onPageResize());
     }
 
     return () => {
@@ -119,5 +144,5 @@ export function useSectionScroll(
       window.visualViewport?.removeEventListener("resize", listener);
       resizeObserverRef.current?.disconnect();
     };
-  }, [onPageScroll, shouldObserve]);
+  }, [onPageResize, onPageScroll, shouldObserve]);
 }
