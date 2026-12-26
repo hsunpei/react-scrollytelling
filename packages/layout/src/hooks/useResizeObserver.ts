@@ -16,16 +16,23 @@ export function useResizeObserver(ref: React.RefObject<Element | null>) {
   const sizeRef = useRef<ElementSize>(ZERO);
   const observerRef = useRef<ResizeObserver | null>(null);
   const elementRef = useRef<Element | null>(null);
+  const observedRef = useRef(ref);
 
   // It runs after every render, because a ref does not tell when its element changes.
   useEffect(() => {
+    const isSameRef = observedRef.current === ref;
+    observedRef.current = ref;
+
     const element = ref.current;
     // keep observing a removed element, to be told that it has no size anymore
-    if (!element || element === elementRef.current) return;
+    if (!element && isSameRef) return;
+    if (element === elementRef.current) return;
     if (typeof ResizeObserver === "undefined") return;
 
     observerRef.current?.disconnect();
     elementRef.current = element;
+    if (!element) return;
+
     observerRef.current = new ResizeObserver(([entry]) => {
       if (!entry) return;
 

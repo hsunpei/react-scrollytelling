@@ -79,6 +79,25 @@ describe("useResizeObserver()", () => {
     expect(size()).toBe("320 x 180");
   });
 
+  it("no longer follows an element whose ref makes way for an empty one", () => {
+    const Tabs = ({ tab }: { tab: "a" | "b" }) => {
+      const a = useRef<HTMLDivElement>(null);
+      const b = useRef<HTMLDivElement>(null);
+      const { width, height } = useResizeObserver(tab === "a" ? a : b);
+      return (
+        <>
+          <div ref={a} data-testid="box" />
+          <output>{`${width} x ${height}`}</output>
+        </>
+      );
+    };
+    const view = render(<Tabs tab="a" />);
+    view.rerender(<Tabs tab="b" />);
+
+    FakeResizeObserver.resize(box(), 320, 180);
+    expect(size()).toBe("0 x 0");
+  });
+
   it("has no size once the element is removed", () => {
     const view = render(<Box />);
     const removed = box();
