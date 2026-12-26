@@ -14,7 +14,7 @@ import { SpringValue } from "@react-spring/web";
  * @param onScroll - The callback to track the scroll ratio
  */
 export function useSectionScrollSpring(
-  sectionRef: React.RefObject<Element>,
+  sectionRef: React.RefObject<Element | null>,
   onScroll?: (scrollInfo: SectionScrollInfo) => void,
   shouldObserve = true,
   options?: IntersectionObserverOptions

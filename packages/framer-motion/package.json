@@ -1,6 +1,6 @@
 {
   "name": "@react-scrollytelling/framer-motion",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "Framer Motion integration",
   "author": "@hsunpei",
   "license": "MIT",
@@ -43,13 +43,15 @@
     "jest": "catalog:",
     "jest-environment-jsdom": "catalog:",
     "motion": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
     "ts-jest": "catalog:"
   },
   "peerDependencies": {
-    "@react-scrollytelling/core": "workspace:*",
-    "@react-scrollytelling/grouped": "workspace:*",
-    "motion": "catalog:",
-    "react": "catalog:",
-    "react-dom": "catalog:"
+    "@react-scrollytelling/core": "workspace:^",
+    "@react-scrollytelling/grouped": "workspace:^",
+    "motion": "catalog:peers",
+    "react": "catalog:peers",
+    "react-dom": "catalog:peers"
   }
 }

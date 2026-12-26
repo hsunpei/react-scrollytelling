@@ -18,10 +18,11 @@ jobs:
   # Runs inside the official Playwright image so the browsers are
   # pre-installed — this avoids the `playwright install` hang on
   # Node 24 (fixed in Playwright >= 1.60.0) and skips the download.
+  # Keep its version the same as `@playwright/test` in apps/e2e.
   e2e:
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/playwright:v1.60.0-noble
+      image: mcr.microsoft.com/playwright:v1.62.1-noble
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -42,6 +43,8 @@ jobs:
         run: pnpm build
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: 📖 Check README examples
+        run: pnpm test:readmes
       - name: 🧪 Run E2E tests
         run: pnpm test:e2e
         env:
@@ -81,42 +84,6 @@ jobs:
 
       # ── Stable release (main/master only) ──────────────────────────
 
-      # Define ${CURRENT_VERSION}
-      - name: Set Current Version
-        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
-        shell: bash -ex {0}
-        run: |
-          CURRENT_VERSION=$(node -p 'require("./lerna.json").version')
-          echo "CURRENT_VERSION=${CURRENT_VERSION}" >> $GITHUB_ENV
-
-      - name: Tag Check
-        id: tag_check
-        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
-        shell: bash -ex {0}
-        run: |
-          GET_API_URL="https://api.github.com/repos/${GITHUB_REPOSITORY}/git/ref/tags/v${CURRENT_VERSION}"
-          http_status_code=$(curl -LI $GET_API_URL -o /dev/null -w '%{http_code}\n' -s \
-            -H "Authorization: token ${GITHUB_TOKEN}")
-          if [ "$http_status_code" -ne "404" ] ; then
-            echo "exists_tag=true" >> $GITHUB_OUTPUT
-          else
-            echo "exists_tag=false" >> $GITHUB_OUTPUT
-          fi
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Create Release
-        id: create_release
-        if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && steps.tag_check.outputs.exists_tag == 'false' && github.event.pull_request.merged == true
-        run: |
-          gh release create "v${{ env.CURRENT_VERSION }}" \
-            --title "${{ github.event.pull_request.title }}" \
-            --notes "${{ github.event.pull_request.body }}" \
-            --draft=false \
-            --prerelease=false
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
       # Use `pnpm publish` because only pnpm replaces `catalog:` with the real versions.
       # `--no-git-checks` skips pnpm's checks on the git branch and the working tree.
       - name: 📢 Publish stable release
@@ -129,6 +96,7 @@ jobs:
 
       # `npm version` also fails on `catalog:`.
       # The canary version is computed from lerna.json and set with `npm pkg set`.
+      # The `g` keeps the version valid when the commit hash is a number that starts with 0.
       - name: 📢 Publish canary release
         if: github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master'
         run: |
@@ -137,7 +105,7 @@ jobs:
           CANARY=$(node -e "
             const v = require('./lerna.json').version.split('.').map(Number);
             v[2] += 1;
-            console.log(\`\${v.join('.')}-ci.\${process.argv[1]}.0\`);
+            console.log(\`\${v.join('.')}-ci.g\${process.argv[1]}.0\`);
           " "$SHORT_SHA")
           echo "Publishing canary $CANARY"
           pnpm -r --filter './packages/*' exec npm pkg set version="$CANARY"
@@ -163,3 +131,41 @@ jobs:
       - name: 📄Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  # ── GitHub release (main/master only) ──────────────────────────
+  # Does nothing if the version already has a release.
+  release:
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    needs: build-and-publish
+    permissions:
+      contents: write # the other jobs can only read the code
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: 🔖 Create the tag and the release
+        run: |
+          VERSION=$(node -p 'require("./lerna.json").version')
+          TAG="v$VERSION"
+
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "$TAG already has a release"
+            exit 0
+          fi
+
+          # The tag has a message (`-a`) because lerna ignores tags without one.
+          if ! git ls-remote --exit-code --tags origin "refs/tags/$TAG"; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "$TAG" -m "$TAG"
+            git push origin "$TAG"
+          fi
+
+          # The notes are the part of the changelog about this version.
+          awk -v version="$VERSION" '
+            /^##? / { found = $2 == version || index($2, "[" version "]") == 1; next }
+            found
+          ' CHANGELOG.md > notes.md
+          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file notes.md
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

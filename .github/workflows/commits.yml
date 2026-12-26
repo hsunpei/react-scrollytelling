@@ -1,0 +1,33 @@
+name: Check commits
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  # The commit hook runs the same check, but not on github.com or with `--no-verify`.
+  # The rules of `main` on GitHub ask for this job by its name.
+  commits:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # Required to retrieve git history
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.29.3
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "pnpm"
+      - name: 💿 Install packages
+        run: pnpm install --frozen-lockfile
+      - name: 📝 Check the commit titles
+        run: pnpm exec commitlint --from "$BASE" --to "$HEAD" --verbose
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}

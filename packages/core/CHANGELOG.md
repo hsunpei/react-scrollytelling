@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.6.2](https://github.com/hsunpei/react-scrollytelling/compare/v0.6.1...v0.6.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* accept any React 19 ([b6d758b](https://github.com/hsunpei/react-scrollytelling/commit/b6d758ba83f072f0123f4e797d92f7450df06eb9))
+
+
+
+
+
 ## [0.6.1](https://github.com/hsunpei/react-scrollytelling/compare/v0.6.0...v0.6.1) (2026-12-25)
 
 **Note:** Version bump only for package @react-scrollytelling/core

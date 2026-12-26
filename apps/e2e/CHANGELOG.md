@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.6.2](https://github.com/hsunpei/react-scrollytelling/compare/v0.6.1...v0.6.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* **grouped:** pass the final progress when a section leaves the viewport ([f9a6089](https://github.com/hsunpei/react-scrollytelling/commit/f9a608979eae6f7a6cc3ebd086574eb461bd4aee))
+* **types:** accept React 19 refs ([570ff6a](https://github.com/hsunpei/react-scrollytelling/commit/570ff6a69dfa922753e6340f21788f6449afc1a9))
+
+
+
+
+
 ## [0.6.1](https://github.com/hsunpei/react-scrollytelling/compare/v0.6.0...v0.6.1) (2026-12-25)
 
 

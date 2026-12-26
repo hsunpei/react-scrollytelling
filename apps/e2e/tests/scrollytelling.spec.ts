@@ -190,6 +190,25 @@ test.describe("Scrollytelling grouped sections", () => {
       page.locator('[data-testid="active-section-label"]')
     ).toHaveText("ORANGE");
   });
+
+  test("a section gets its final progress when it leaves the viewport", async ({
+    page,
+  }) => {
+    // RED leaves through the top of the viewport
+    await scrollToSectionAndWait(page, "RED");
+    await scrollToSectionAndWait(page, "BLUE");
+    await expect(page.locator('[data-testid="section-RED"]')).toHaveAttribute(
+      "data-progress",
+      "1"
+    );
+
+    // BLUE leaves through the bottom
+    await scrollToSectionAndWait(page, "RED");
+    await expect(page.locator('[data-testid="section-BLUE"]')).toHaveAttribute(
+      "data-progress",
+      "0"
+    );
+  });
 });
 
 /** The section whose top passed the viewport bottom last, read from the page itself. */

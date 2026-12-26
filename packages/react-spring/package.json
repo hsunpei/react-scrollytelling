@@ -1,6 +1,6 @@
 {
   "name": "@react-scrollytelling/react-spring",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "React Spring integration",
   "author": "@hsunpei",
   "license": "MIT",
@@ -37,18 +37,21 @@
     "url": "https://github.com/hsunpei/react-scrollytelling/issues"
   },
   "devDependencies": {
+    "@react-spring/web": "catalog:",
     "@testing-library/dom": "catalog:",
     "@testing-library/jest-dom": "catalog:",
     "@testing-library/react": "catalog:",
     "jest": "catalog:",
     "jest-environment-jsdom": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
     "ts-jest": "catalog:"
   },
   "peerDependencies": {
-    "@react-scrollytelling/core": "workspace:*",
-    "@react-scrollytelling/grouped": "workspace:*",
-    "@react-spring/web": "catalog:",
-    "react": "catalog:",
-    "react-dom": "catalog:"
+    "@react-scrollytelling/core": "workspace:^",
+    "@react-scrollytelling/grouped": "workspace:^",
+    "@react-spring/web": "catalog:peers",
+    "react": "catalog:peers",
+    "react-dom": "catalog:peers"
   }
 }

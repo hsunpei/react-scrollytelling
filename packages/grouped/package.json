@@ -1,6 +1,6 @@
 {
   "name": "@react-scrollytelling/grouped",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "Multi-section tracking with active section detection",
   "author": "@hsunpei",
   "license": "MIT",
@@ -42,11 +42,13 @@
     "@testing-library/react": "catalog:",
     "jest": "catalog:",
     "jest-environment-jsdom": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
     "ts-jest": "catalog:"
   },
   "peerDependencies": {
-    "@react-scrollytelling/core": "workspace:*",
-    "react": "catalog:",
-    "react-dom": "catalog:"
+    "@react-scrollytelling/core": "workspace:^",
+    "react": "catalog:peers",
+    "react-dom": "catalog:peers"
   }
 }

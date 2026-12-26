@@ -5,7 +5,7 @@ import {
   useActiveSection,
   type ActiveSectionObserver,
 } from "@react-scrollytelling/grouped";
-import { useMotionValue } from "motion/react";
+import { type MotionValue, useMotionValue } from "motion/react";
 
 /**
  * Watches for all tracked sections to find the section closet to the bottom of the viewport
@@ -17,7 +17,12 @@ import { useMotionValue } from "motion/react";
  */
 export function useActiveSectionMotionValue(
   onActiveSectionChange?: ActiveSectionObserver
-) {
+): {
+  trackingId: string | null;
+  trackingIdMotionValue: MotionValue<string | null>;
+  scrolledRatioMotionValue: MotionValue<number>;
+  viewportBtmDistanceMotionValue: MotionValue<number>;
+} {
   const scrolledRatioMotionValue = useMotionValue(0);
   const trackingIdMotionValue = useMotionValue<string | null>(null);
   const viewportBtmDistanceMotionValue = useMotionValue(0);

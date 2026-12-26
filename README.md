@@ -38,3 +38,27 @@ To run the tests with Playwright UI:
 ```bash
 pnpm test:e2e:ui
 ```
+
+## README examples
+
+To type-check the examples in the package READMEs:
+
+```bash
+pnpm build
+pnpm test:readmes
+```
+
+## Commits
+
+A commit title starts with a type, like `fix(core): measure again`.
+The commit hook adds the emoji.
+For a breaking change, add a `!` after the type, like `fix(core)!: remove the old hook`.
+
+The version number and the changelog come from these titles.
+CI checks every commit in a pull request, and `main` only accepts pull requests that pass.
+
+## Releases
+
+Run `pnpm versionup` on a branch, commit the changes and merge the branch.
+CI publishes the new version to npm.
+It then creates the tag and the GitHub release, with the text from the changelog.

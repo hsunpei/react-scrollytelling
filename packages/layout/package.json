@@ -1,6 +1,6 @@
 {
   "name": "@react-scrollytelling/layout",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "Sticky container layouts for scrollytelling",
   "author": "@hsunpei",
   "license": "MIT",
@@ -42,10 +42,12 @@
     "@testing-library/react": "catalog:",
     "jest": "catalog:",
     "jest-environment-jsdom": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
     "ts-jest": "catalog:"
   },
   "peerDependencies": {
-    "react": "catalog:",
-    "react-dom": "catalog:"
+    "react": "catalog:peers",
+    "react-dom": "catalog:peers"
   }
 }
