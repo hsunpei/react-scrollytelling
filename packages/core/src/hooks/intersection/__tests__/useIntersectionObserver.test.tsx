@@ -327,6 +327,50 @@ describe("the observer", () => {
   });
 });
 
+describe("a callback that changes", () => {
+  useFakeObserver();
+
+  const Observing = ({ onObserve }: { onObserve: () => void }) => {
+    const ref = useRef<HTMLDivElement>(null);
+    useIntersectionObserver(ref, undefined, true, onObserve);
+    return <div ref={ref} data-testid="box" />;
+  };
+
+  it("is told where the element is, e.g. to load more of a list", () => {
+    const view = render(<Observing onObserve={jest.fn()} />);
+    FakeIntersectionObserver.see(box(), true);
+
+    const onObserve = jest.fn();
+    view.rerender(<Observing onObserve={onObserve} />);
+    // a browser reports to every new observer
+    FakeIntersectionObserver.see(box(), true);
+    expect(onObserve).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["keeps the entry in a state", false],
+    ["also calls `disconnect()`", true],
+  ])("comes to rest when it is written inline and %s", (_, isOnce) => {
+    const Inline = () => {
+      const ref = useRef<HTMLDivElement>(null);
+      const [, setEntry] = useState<IntersectionObserverEntry | null>(null);
+      useIntersectionObserver(ref, undefined, true, (entry, disconnect) => {
+        setEntry(entry);
+        if (isOnce) disconnect();
+      });
+      return <div ref={ref} data-testid="box" />;
+    };
+    render(<Inline />);
+
+    const { all } = FakeIntersectionObserver;
+    // the limit ends this test if the component never stops rendering
+    for (let i = 0; i < all.length && i < 500; i++) {
+      all[i]?.report(box(), true);
+    }
+    expect(all.length).toBeLessThan(100);
+  });
+});
+
 describe("useIntersectionReveal()", () => {
   useFakeObserver();
 

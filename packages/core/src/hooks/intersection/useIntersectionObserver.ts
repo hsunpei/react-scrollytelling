@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { createLoopGuard } from "../../utils/loopGuard";
 
 export interface IntersectionObserverOptions {
   root?: Element | null;
@@ -8,6 +10,9 @@ export interface IntersectionObserverOptions {
 
 // extracted the default options to avoid re-rendering
 export const DEFAULT_INTERSECTION_OBS_OPTIONS: IntersectionObserverOptions = {};
+
+/** The same limit as React has for updates that cause each other */
+const MAX_REPEATED_REPORTS = 50;
 
 type OnObserve = (
   entry: IntersectionObserverEntry,
@@ -50,6 +55,7 @@ export function useIntersectionObserver(
   onObserve?: OnObserve
 ) {
   const observedRef = useRef<Observed | null>(null);
+  const [isLoop] = useState(() => createLoopGuard(MAX_REPEATED_REPORTS));
 
   // `new IntersectionObserver()` accepts `null` too
   const observerOptions = options ?? DEFAULT_INTERSECTION_OBS_OPTIONS;
@@ -90,16 +96,22 @@ export function useIntersectionObserver(
       return;
     }
 
+    const isSameElement = observed?.element === element;
+    const hasSameOptions =
+      !!observed && hasSameValues(observed.options, observerOptions);
     if (
-      observed &&
+      hasSameOptions &&
       observed.onObserve === onObserve &&
-      hasSameValues(observed.options, observerOptions) &&
       // `disconnect()` is also for the element that replaces this one
-      (observed.element === element || (isSameRef && observed.isStopped))
+      (isSameElement || (isSameRef && observed.isStopped))
     ) {
       observed.sectionRef = sectionRef;
       return;
     }
+
+    // A callback written inline is new in every render, and is told the same again.
+    // If it sets a state, the component would never stop rendering.
+    let isRepeated = isSameElement && hasSameOptions;
 
     stop();
     const next: Observed = {
@@ -108,7 +120,13 @@ export function useIntersectionObserver(
         for (const entry of entries) {
           // Safari can still report after disconnect()
           if (observedRef.current !== next || next.isStopped) return;
-          next.onObserve?.(entry, disconnect);
+
+          const { isIntersecting, boundingClientRect } = entry;
+          const shouldSkip =
+            isRepeated &&
+            isLoop(`${isIntersecting} ${boundingClientRect?.top}`);
+          isRepeated = false;
+          if (!shouldSkip) next.onObserve?.(entry, disconnect);
         }
       }, observerOptions),
       element,
