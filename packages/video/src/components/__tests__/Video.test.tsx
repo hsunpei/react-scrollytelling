@@ -36,6 +36,14 @@ function fakeMedia(video: HTMLVideoElement) {
       state.seeking = seeking;
       fireEvent.loadedMetadata(video);
     },
+    /** The first frame has loaded. Safari only now starts its seek to #t=0.1, over a running one. */
+    loadFirstFrame({ seeksItself = false } = {}) {
+      if (seeksItself) {
+        state.time = 0.1;
+        state.seeking = true;
+      }
+      fireEvent.loadedData(video);
+    },
     /** The running seek ends, on the time it was given unless told otherwise. */
     finishSeek(at = state.time) {
       state.time = at;
@@ -117,6 +125,30 @@ describe("seeking through the handle", () => {
     media.load(10, { seeking: true });
     expect(media.writes).toEqual([]);
 
+    media.finishSeek();
+    expect(media.writes).toEqual([1.2]);
+  });
+
+  it("seeks again when Safari's own first seek replaces its seek", () => {
+    const { handle, media } = mountHandle();
+    handle().setTime(1.2);
+    media.load(10);
+    expect(media.writes).toEqual([1.2]);
+
+    media.loadFirstFrame({ seeksItself: true });
+    media.finishSeek();
+    expect(media.writes).toEqual([1.2, 1.2]);
+
+    media.finishSeek();
+    expect(media.writes).toEqual([1.2, 1.2]);
+  });
+
+  it("does not seek again when the first frame loads during its seek", () => {
+    const { handle, media } = mountHandle();
+    handle().setTime(1.2);
+    media.load(10);
+
+    media.loadFirstFrame();
     media.finishSeek();
     expect(media.writes).toEqual([1.2]);
   });

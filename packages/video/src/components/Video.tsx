@@ -157,6 +157,14 @@ export const VideoWithImperativeHandle = React.memo(
         seek();
       }, [seek]);
 
+      // Safari only starts its own seek to #t=0.1 here, over the one from above.
+      // Without a target, this seek and the next seeked compare with where the video really is.
+      const handleLoadedData = useCallback(() => {
+        targetRef.current = null;
+        seek();
+        targetRef.current = null;
+      }, [seek]);
+
       const ask = useCallback(
         (position: Position) => {
           // Not a position: keep the one already asked for.
@@ -209,6 +217,7 @@ export const VideoWithImperativeHandle = React.memo(
             preload="auto"
             onLoadStart={handleWaiting}
             onLoadedMetadata={handleLoadedMetadata}
+            onLoadedData={handleLoadedData}
             onSeeked={seek}
             onWaiting={handleWaiting}
             onCanPlay={handleCanPlay}
