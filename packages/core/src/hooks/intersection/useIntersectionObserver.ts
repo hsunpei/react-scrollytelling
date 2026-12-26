@@ -81,8 +81,8 @@ export function useIntersectionObserver(
       // Safari can still report after disconnect()
       if (observedRef.current?.observer !== observer) return;
 
-      // the last entry is the newest
-      onObserve?.(entries[entries.length - 1], disconnect);
+      // all of them, because an element can enter and leave between two reports
+      entries.forEach((entry) => onObserve?.(entry, disconnect));
     }, options);
     observedRef.current = { observer, element, options, onObserve };
     observer.observe(element);

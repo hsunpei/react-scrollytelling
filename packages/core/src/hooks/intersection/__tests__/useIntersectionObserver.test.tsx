@@ -240,6 +240,12 @@ describe("useIntersectionReveal()", () => {
     expect(shown()).toBe("hidden");
   });
 
+  it("reveals an element that is already out of the viewport again", () => {
+    render(<Reveal trackOnce />);
+    FakeIntersectionObserver.see(box(), true, false);
+    expect(shown()).toBe("shown");
+  });
+
   it("stays revealed with `trackOnce`, even when it is observed again", () => {
     const view = render(<Reveal trackOnce />);
     FakeIntersectionObserver.see(box(), true);
