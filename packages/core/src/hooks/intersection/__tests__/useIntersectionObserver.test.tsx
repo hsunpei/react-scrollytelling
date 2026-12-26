@@ -6,6 +6,7 @@ import {
   useIntersectionObserver,
 } from "../useIntersectionObserver";
 import { useIntersectionObserverState } from "../useIntersectionObserverState";
+import { useIntersectionReveal } from "../useIntersectionReveal";
 
 /** jsdom has no IntersectionObserver, so keep the observers and tell them what they see */
 class FakeIntersectionObserver {
@@ -207,5 +208,45 @@ describe("the observer", () => {
 
     expect(onObserve).toHaveBeenCalledTimes(1);
     expect(FakeIntersectionObserver.observing).toHaveLength(0);
+  });
+});
+
+describe("useIntersectionReveal()", () => {
+  useFakeObserver();
+
+  const Reveal = ({
+    trackOnce,
+    threshold = 0.5,
+  }: {
+    trackOnce: boolean;
+    threshold?: number;
+  }) => {
+    const ref = useRef<HTMLDivElement>(null);
+    const { isIntersecting } = useIntersectionReveal(ref, trackOnce, {
+      threshold,
+    });
+    return (
+      <div ref={ref} data-testid="box">
+        <output>{isIntersecting ? "shown" : "hidden"}</output>
+      </div>
+    );
+  };
+
+  it("follows the element by default", () => {
+    render(<Reveal trackOnce={false} />);
+    FakeIntersectionObserver.see(box(), true);
+    expect(shown()).toBe("shown");
+    FakeIntersectionObserver.see(box(), false);
+    expect(shown()).toBe("hidden");
+  });
+
+  it("stays revealed with `trackOnce`, even when it is observed again", () => {
+    const view = render(<Reveal trackOnce />);
+    FakeIntersectionObserver.see(box(), true);
+    expect(FakeIntersectionObserver.observing).toHaveLength(0);
+
+    view.rerender(<Reveal trackOnce threshold={0.9} />);
+    FakeIntersectionObserver.see(box(), false);
+    expect(shown()).toBe("shown");
   });
 });
