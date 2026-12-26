@@ -114,6 +114,11 @@ export const ScrollytellingProvider = ({
         scrolledRatio: ratio,
         viewportBtmDistance: distance,
       });
+    } else {
+      // all the sections are removed or switched off
+      activeSectionIdRef.current = null;
+      activeSectionRatioRef.current = null;
+      activeSectionInfoRef.current = null;
     }
   }, [onActiveSectionUpdate, trackedSections]);
   const handleScrollThrottled = useRafThrottle(handleScroll);

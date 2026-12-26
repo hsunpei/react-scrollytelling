@@ -58,9 +58,15 @@ class FakeResizeObserver {
   }
 }
 
-const Section = ({ id, index }: { id: string; index: number }) => {
+interface SectionProps {
+  id: string;
+  index: number;
+  shouldObserve?: boolean;
+}
+
+const Section = ({ id, index, shouldObserve }: SectionProps) => {
   const ref = useRef<HTMLDivElement>(null);
-  useTrackedSectionScroll(ref, id);
+  useTrackedSectionScroll(ref, id, undefined, shouldObserve);
   return <div ref={ref} data-index={index} />;
 };
 
@@ -75,11 +81,11 @@ const Observer = ({
 
 function mountStory(children?: ReactNode) {
   const onChange = jest.fn<void, [ActiveSectionScrollInfo]>();
-  const story = (extra?: ReactNode) => (
+  const story = (extra?: ReactNode, shouldObserve?: boolean) => (
     <ScrollytellingProvider>
-      <Section id="first" index={0} />
-      <Section id="second" index={1} />
-      <Section id="third" index={2} />
+      <Section id="first" index={0} shouldObserve={shouldObserve} />
+      <Section id="second" index={1} shouldObserve={shouldObserve} />
+      <Section id="third" index={2} shouldObserve={shouldObserve} />
       <Observer onChange={onChange} />
       {extra}
     </ScrollytellingProvider>
@@ -97,6 +103,13 @@ function mountStory(children?: ReactNode) {
     active: () => onChange.mock.lastCall?.[0],
     /** Renders something else after the sections */
     add: (extra: ReactNode) => view.rerender(story(extra)),
+    /** Switches all the sections off */
+    switchOff: () => {
+      view.rerender(story(undefined, false));
+      runFrames();
+    },
+    /** Renders something else after the sections that are switched off */
+    addToSwitchedOff: (extra: ReactNode) => view.rerender(story(extra, false)),
     scrollBy: (distance: number) => {
       // the provider follows the scroll once the browser has seen its wrapper
       const observed = jest
@@ -211,6 +224,16 @@ describe("a component that follows the active section", () => {
       viewportBtmDistance: 500,
     });
     expect(onChange).toHaveBeenCalledWith(active());
+  });
+
+  it("is told nothing when all the sections are switched off before it mounts", () => {
+    const { active, switchOff, addToSwitchedOff } = mountStory();
+    expect(active()).toMatchObject({ trackingId: "second" });
+
+    switchOff();
+    const onChange = jest.fn();
+    addToSwitchedOff(<Observer onChange={onChange} />);
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("works with a context that is made by hand, e.g. in a test", () => {
