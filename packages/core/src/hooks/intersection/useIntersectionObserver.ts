@@ -31,7 +31,8 @@ export function useIntersectionObserver(
 
   // use IntersectionObserver to detect when the section is visible in the viewport
   useEffect(() => {
-    if (window && IntersectionObserver && shouldObserve) {
+    // jsdom does not have it
+    if (typeof IntersectionObserver !== "undefined" && shouldObserve) {
       observerRef.current = new IntersectionObserver(([entry]) => {
         if (onObserve) {
           onObserve(entry, disconnect);
