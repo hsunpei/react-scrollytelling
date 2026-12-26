@@ -33,9 +33,10 @@ export function useIntersectionObserver(
   useEffect(() => {
     // jsdom does not have it
     if (typeof IntersectionObserver !== "undefined" && shouldObserve) {
-      observerRef.current = new IntersectionObserver(([entry]) => {
+      observerRef.current = new IntersectionObserver((entries) => {
         if (onObserve) {
-          onObserve(entry, disconnect);
+          // the last entry is the newest
+          onObserve(entries[entries.length - 1], disconnect);
         }
       }, options);
 
