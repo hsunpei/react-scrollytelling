@@ -8,23 +8,19 @@ const execSync = require("child_process").execSync;
 const commitMsgFile = process.argv[1];
 if (!commitMsgFile) process.exit(0);
 
-let msg = fs.readFileSync(commitMsgFile, "utf8").trim();
+const [title, ...body] = fs.readFileSync(commitMsgFile, "utf8").trim().split("\n");
 
 try {
-  // Run devmoji on the message
-  const emojified = execSync(`pnpm exec devmoji -t "${msg.replace(/"/g, "\\\"")}"`, { encoding: "utf8" }).trim();
+  // Run devmoji on the title. It is passed through stdin, because the shell
+  // would run the words in backticks as commands.
+  const emojified = execSync("pnpm exec devmoji", { input: title, encoding: "utf8" }).trim();
   
-  // Match standard devmoji output: "type(scope): 🚀 subject" or "type: 🚀 subject"
-  const match = emojified.match(/^([a-z]+(?:\([^)]+\))?):\s+([\p{Emoji}\u200d\uFE0F]+)\s+(.+)$/u);
+  // The emoji of the type, from "type(scope): 🚀 subject" or "type!: 💥 🚀 subject"
+  const [, emoji] = emojified.match(/^[a-z]+(?:\([^)]+\))?!?: (?:💥 )?(\p{Extended_Pictographic}\S*) /u) ?? [];
   
-  if (match) {
-    const [, typeScope, emoji, subject] = match;
-    // Format to Gitmoji-first format: "🚀 type(scope): subject"
-    const rewritten = `${emoji} ${typeScope}: ${subject}`;
-    fs.writeFileSync(commitMsgFile, rewritten, "utf8");
-  } else {
-    fs.writeFileSync(commitMsgFile, emojified, "utf8");
-  }
+  // Format to Gitmoji-first format: "🚀 type(scope): subject"
+  const rewritten = emoji ? `${emoji} ${title.replace(`: ${emoji}`, ":")}` : emojified;
+  fs.writeFileSync(commitMsgFile, [rewritten, ...body].join("\n"), "utf8");
 } catch (e) {
   // If devmoji fails, fallback to original message
   console.error("Devmoji failed, keeping original message:", e);
