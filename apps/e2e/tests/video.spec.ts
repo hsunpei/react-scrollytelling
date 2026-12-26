@@ -200,3 +200,11 @@ test.describe("Video seeking", () => {
     expect(cutShort(log)).toEqual([]);
   });
 });
+
+test("the loading overlay goes away when the file is missing", async ({
+  page,
+}) => {
+  await page.goto("/video.html");
+  await expect(page.getByTestId("missing").locator("video")).toBeAttached();
+  await expect(page.getByTestId("missing").getByText("Loading")).toHaveCount(0);
+});

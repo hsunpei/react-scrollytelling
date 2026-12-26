@@ -124,6 +124,23 @@ function PropsVideo() {
   );
 }
 
+function MissingVideo() {
+  return (
+    <section data-testid="missing">
+      <h2>A file that is not there</h2>
+      <div style={{ position: "relative", width: 320, height: 180 }}>
+        <Video
+          src="/missing.mp4"
+          srcWebm="/missing.webm"
+          width={320}
+          height={180}
+          loadingOverlay={<span>Loading</span>}
+        />
+      </div>
+    </section>
+  );
+}
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <main
@@ -132,6 +149,7 @@ createRoot(document.getElementById("root")!).render(
       <h1>Video</h1>
       <HandleVideo />
       <PropsVideo />
+      <MissingVideo />
     </main>
   </StrictMode>
 );

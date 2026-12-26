@@ -9,9 +9,10 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
-      // Two pages: the grouped sections, and the video.
+      // The grouped sections, the smaller cases, and the video.
       input: {
         main: fileURLToPath(new URL("./index.html", import.meta.url)),
+        cases: fileURLToPath(new URL("./cases.html", import.meta.url)),
         video: fileURLToPath(new URL("./video.html", import.meta.url)),
       },
     },
