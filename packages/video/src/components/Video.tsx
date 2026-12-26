@@ -118,7 +118,8 @@ export const VideoWithImperativeHandle = React.memo(
       const wantedRef = useRef<Position | null>(null);
       /** The time last given to the browser, or null until a source's first seek. */
       const targetRef = useRef<number | null>(null);
-      const seekStartedRef = useRef(0);
+      /** When the running seek started, or null until a source is first found busy. */
+      const seekStartedRef = useRef<number | null>(null);
       const retryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
       const seekRef = useRef<() => void>(() => {});
 
@@ -150,8 +151,13 @@ export const VideoWithImperativeHandle = React.memo(
           isBusy ||= video.readyState < video.HAVE_CURRENT_DATA;
         }
 
-        const running = performance.now() - seekStartedRef.current;
+        // The browser may already be seeking a new source to #t=0.1; that seek
+        // counts as just started.
+        const now = performance.now();
+        const startedAt = seekStartedRef.current ?? now;
+        const running = now - startedAt;
         if (isBusy && running < SEEK_TIMEOUT_MS) {
+          seekStartedRef.current = startedAt;
           // seeked normally runs this again; the timer covers a seek that never ends.
           if (retryRef.current === null) {
             retryRef.current = setTimeout(() => {
@@ -164,7 +170,7 @@ export const VideoWithImperativeHandle = React.memo(
 
         video.currentTime = next;
         targetRef.current = next;
-        seekStartedRef.current = performance.now();
+        seekStartedRef.current = now;
       }, []);
 
       useEffect(() => {
@@ -175,11 +181,9 @@ export const VideoWithImperativeHandle = React.memo(
         };
       }, [seek]);
 
-      // The browser may already be seeking a new source to #t=0.1; that seek
-      // counts as just started.
       const handleLoadedMetadata = useCallback(() => {
         targetRef.current = null;
-        seekStartedRef.current = performance.now();
+        seekStartedRef.current = null;
         seek();
       }, [seek]);
 
@@ -210,6 +214,12 @@ export const VideoWithImperativeHandle = React.memo(
         }),
         [ask]
       );
+
+      // Another event can come before the one about the metadata of a new source.
+      const handleLoadStart = useCallback(() => {
+        seekStartedRef.current = null;
+        setIsLoading(true);
+      }, []);
 
       const handleWaiting = useCallback(() => {
         setIsLoading(true);
@@ -264,7 +274,7 @@ export const VideoWithImperativeHandle = React.memo(
             controls={false}
             // preload the video
             preload="auto"
-            onLoadStart={handleWaiting}
+            onLoadStart={handleLoadStart}
             onLoadedMetadata={handleLoadedMetadata}
             onLoadedData={handleLoadedData}
             onSeeked={seek}

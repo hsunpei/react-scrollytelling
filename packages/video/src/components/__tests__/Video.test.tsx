@@ -40,12 +40,16 @@ function fakeMedia(video: HTMLVideoElement) {
 
   return {
     writes,
-    /** The metadata has loaded at 0.1 s, as #t=0.1 asks, maybe while the browser still seeks there. */
-    load(duration: number, { seeking = false } = {}) {
+    /**
+     * The metadata has loaded at 0.1 s, as #t=0.1 asks, maybe while the browser still seeks there.
+     * An event about the progress can come just before the one about the metadata.
+     */
+    load(duration: number, { seeking = false, isProgressFirst = false } = {}) {
       state.duration = duration;
       state.time = 0.1;
       state.seeking = seeking;
       state.readyState = HTMLMediaElement.HAVE_METADATA;
+      if (isProgressFirst) fireEvent.progress(video);
       fireEvent.loadedMetadata(video);
     },
     /** The first frame has loaded. Safari only now starts its seek to #t=0.1, over a running one. */
@@ -134,18 +138,24 @@ describe("seeking through the handle", () => {
     expect(media.writes).toEqual([6]);
   });
 
-  it("waits for the browser's own first seek of a new source", () => {
-    const { handle, media } = mountHandle();
-    // Older than SEEK_TIMEOUT_MS, so that seek would count as stuck if its start were unknown.
-    jest.spyOn(performance, "now").mockReturnValue(5000);
-    handle().setTime(1.2);
+  it.each([
+    ["the metadata", false],
+    ["the progress", true],
+  ])(
+    "waits for the browser's own first seek of a source when it hears of %s first",
+    (_, isProgressFirst) => {
+      const { handle, media } = mountHandle();
+      // Older than SEEK_TIMEOUT_MS, so that seek would count as stuck if its start were unknown.
+      jest.spyOn(performance, "now").mockReturnValue(5000);
+      handle().setTime(1.2);
 
-    media.load(10, { seeking: true });
-    expect(media.writes).toEqual([]);
+      media.load(10, { seeking: true, isProgressFirst });
+      expect(media.writes).toEqual([]);
 
-    media.finishSeek();
-    expect(media.writes).toEqual([1.2]);
-  });
+      media.finishSeek();
+      expect(media.writes).toEqual([1.2]);
+    }
+  );
 
   it("seeks again when Safari's own first seek replaces its seek", () => {
     const { handle, media } = mountHandle();
@@ -300,6 +310,31 @@ describe("seeking through the handle", () => {
     second.load(12);
     expect(first.writes).toEqual([3]);
     expect(second.writes).toEqual([3]);
+  });
+
+  it("also waits for the browser's own first seek of the next source", () => {
+    const now = jest.spyOn(performance, "now").mockReturnValue(1000);
+    const ref = createRef<VideoRef>();
+    const videoOf = (src: string) => (
+      <VideoWithImperativeHandle ref={ref} src={src} width={320} height={180} />
+    );
+    const view = render(videoOf("a.mp4"));
+    const first = fakeMedia(view.container.querySelector("video")!);
+    first.load(10);
+    ref.current!.setTime(3);
+    first.finishSeek();
+
+    now.mockReturnValue(5000);
+    view.rerender(videoOf("b.mp4"));
+    const video = view.container.querySelector("video")!;
+    const second = fakeMedia(video);
+    ref.current!.setTime(4);
+    fireEvent.loadStart(video);
+    second.load(12, { seeking: true, isProgressFirst: true });
+    expect(second.writes).toEqual([]);
+
+    second.finishSeek();
+    expect(second.writes).toEqual([4]);
   });
 
   it("keeps a fragment the URL already has", () => {
