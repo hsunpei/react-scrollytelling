@@ -113,13 +113,14 @@ describe("useSectionScroll progress", () => {
   /** Its progress is told on the next frame. */
   function mountSection(shouldObserve = true) {
     const onScroll = jest.fn<void, [SectionScrollInfo]>();
+    const ref: React.RefObject<Element | null> = { current: section };
     const view = renderHook(
-      (props) =>
-        useSectionScroll({ current: section }, onScroll, props.shouldObserve),
+      (props) => useSectionScroll(ref, onScroll, props.shouldObserve),
       { initialProps: { shouldObserve } }
     );
     return {
       ...view,
+      ref,
       onScroll,
       ratio: () => onScroll.mock.lastCall?.[0].scrolledRatio,
     };
@@ -216,6 +217,25 @@ describe("useSectionScroll progress", () => {
       FakeResizeObserver.resize(document.body);
     }
     expect(onScroll.mock.calls.length).toBeLessThan(20);
+  });
+
+  it("is not told for a section that is removed, only that it has left", () => {
+    const { onScroll, ref } = mountSection();
+    enterViewport(true, section);
+    jest.runAllTimers();
+    onScroll.mockClear();
+
+    ref.current = null;
+    window.dispatchEvent(new Event("scroll"));
+    jest.runAllTimers();
+    expect(onScroll).not.toHaveBeenCalled();
+
+    enterViewport(false, section);
+    jest.runAllTimers();
+    expect(onScroll).toHaveBeenCalledTimes(1);
+    expect(onScroll).toHaveBeenCalledWith(
+      expect.objectContaining({ isIntersecting: false })
+    );
   });
 
   it("is left alone by a resize when the section is out of the viewport", () => {

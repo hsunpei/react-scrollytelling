@@ -74,6 +74,9 @@ export function useSectionScroll(
 
   const handleScroll = useCallback(
     (isIntersecting: boolean) => {
+      // the observer is about to tell that a removed section has left the viewport
+      if (isIntersecting && !sectionRef.current) return;
+
       const scrollInfo = getSectionScrollInfo(sectionRef, isIntersecting);
       sectionTopRef.current = getSectionTop(scrollInfo);
       onScroll(scrollInfo);
