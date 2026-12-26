@@ -1,6 +1,10 @@
 import { useRef } from "react";
 import { act, render, screen } from "@testing-library/react";
 
+import {
+  type IntersectionObserverOptions,
+  useIntersectionObserver,
+} from "../useIntersectionObserver";
 import { useIntersectionObserverState } from "../useIntersectionObserverState";
 
 /** jsdom has no IntersectionObserver, so keep the observers and tell them what they see */
@@ -10,7 +14,8 @@ class FakeIntersectionObserver {
   targets = new Set<Element>();
 
   constructor(
-    private callback: (entries: IntersectionObserverEntry[]) => void
+    private callback: (entries: IntersectionObserverEntry[]) => void,
+    public options?: IntersectionObserverOptions
   ) {
     FakeIntersectionObserver.all.push(this);
   }
@@ -35,6 +40,10 @@ class FakeIntersectionObserver {
       .filter(({ targets }) => targets.has(element))
       .forEach((observer) => observer.report(element, ...isIntersecting));
   }
+
+  static get observing() {
+    return FakeIntersectionObserver.all.filter(({ targets }) => targets.size);
+  }
 }
 
 function useFakeObserver() {
@@ -51,13 +60,29 @@ function useFakeObserver() {
 
 const box = () => screen.getByTestId("box");
 
-/** Shows if its box is in the viewport */
-const InView = () => {
+interface InViewProps {
+  isLoaded?: boolean;
+  boxKey?: string;
+  options?: IntersectionObserverOptions;
+  shouldObserve?: boolean;
+}
+
+/** Shows if its box is in the viewport. The box can appear after the first render. */
+const InView = ({
+  isLoaded = true,
+  boxKey,
+  options,
+  shouldObserve,
+}: InViewProps) => {
   const ref = useRef<HTMLDivElement>(null);
-  const { isIntersecting } = useIntersectionObserverState(ref);
+  const { isIntersecting } = useIntersectionObserverState(
+    ref,
+    options,
+    shouldObserve
+  );
   return (
     <>
-      <div ref={ref} data-testid="box" />
+      {isLoaded && <div key={boxKey} ref={ref} data-testid="box" />}
       <output>{isIntersecting ? "in" : "out"}</output>
     </>
   );
@@ -72,6 +97,59 @@ describe("without IntersectionObserver, as in jsdom", () => {
   });
 });
 
+describe("the observed element", () => {
+  useFakeObserver();
+
+  it("can appear after the first render", () => {
+    const view = render(<InView isLoaded={false} />);
+    expect(FakeIntersectionObserver.observing).toHaveLength(0);
+
+    view.rerender(<InView />);
+    FakeIntersectionObserver.see(box(), true);
+    expect(shown()).toBe("in");
+  });
+
+  it("can be replaced by another one", () => {
+    const view = render(<InView boxKey="a" />);
+    const before = box();
+    view.rerender(<InView boxKey="b" />);
+    expect(box()).not.toBe(before);
+
+    FakeIntersectionObserver.see(before, true);
+    expect(shown()).toBe("out");
+    FakeIntersectionObserver.see(box(), true);
+    expect(shown()).toBe("in");
+  });
+
+  it("is out of the viewport once it is removed", () => {
+    const view = render(<InView />);
+    const removed = box();
+    FakeIntersectionObserver.see(removed, true);
+
+    // the browser reports a removed element as not intersecting
+    view.rerender(<InView isLoaded={false} />);
+    FakeIntersectionObserver.see(removed, false);
+    expect(shown()).toBe("out");
+  });
+
+  it("is not observed while `shouldObserve` is false", () => {
+    const view = render(<InView shouldObserve={false} />);
+    expect(FakeIntersectionObserver.observing).toHaveLength(0);
+
+    view.rerender(<InView shouldObserve />);
+    expect(FakeIntersectionObserver.observing).toHaveLength(1);
+
+    view.rerender(<InView shouldObserve={false} />);
+    expect(FakeIntersectionObserver.observing).toHaveLength(0);
+  });
+
+  it("is no longer observed after the unmount", () => {
+    const { unmount } = render(<InView />);
+    unmount();
+    expect(FakeIntersectionObserver.observing).toHaveLength(0);
+  });
+});
+
 describe("the observer", () => {
   useFakeObserver();
 
@@ -79,5 +157,55 @@ describe("the observer", () => {
     render(<InView />);
     FakeIntersectionObserver.see(box(), true, false);
     expect(shown()).toBe("out");
+  });
+
+  it("is ignored after it is switched off", () => {
+    const view = render(<InView />);
+    const [observer] = FakeIntersectionObserver.all;
+    view.rerender(<InView shouldObserve={false} />);
+
+    // Safari can still report after disconnect()
+    observer?.report(box(), true);
+    expect(shown()).toBe("out");
+  });
+
+  it("stays the same when the options are written inline", () => {
+    const inline = () => ({ rootMargin: "10px", threshold: [0, 0.5] });
+    const view = render(<InView options={inline()} />);
+    view.rerender(<InView options={inline()} />);
+    expect(FakeIntersectionObserver.all).toHaveLength(1);
+  });
+
+  it.each<[string, IntersectionObserverOptions]>([
+    ["threshold", { rootMargin: "10px", threshold: [0, 1] }],
+    ["rootMargin", { rootMargin: "20px", threshold: [0, 0.5] }],
+    ["root", { rootMargin: "10px", threshold: [0, 0.5], root: document.body }],
+  ])("is made again when the %s changes", (_, options) => {
+    const view = render(
+      <InView options={{ rootMargin: "10px", threshold: [0, 0.5] }} />
+    );
+    view.rerender(<InView options={options} />);
+
+    expect(FakeIntersectionObserver.all).toHaveLength(2);
+    expect(FakeIntersectionObserver.observing).toHaveLength(1);
+    expect(FakeIntersectionObserver.observing[0]?.options).toBe(options);
+  });
+
+  it("stays off after `disconnect()`, also when the component renders again", () => {
+    const onObserve = jest.fn(
+      (_entry: IntersectionObserverEntry, disconnect: () => void) =>
+        disconnect()
+    );
+    const Once = () => {
+      const ref = useRef<HTMLDivElement>(null);
+      useIntersectionObserver(ref, undefined, true, onObserve);
+      return <div ref={ref} data-testid="box" />;
+    };
+    const view = render(<Once />);
+    FakeIntersectionObserver.see(box(), true);
+    view.rerender(<Once />);
+
+    expect(onObserve).toHaveBeenCalledTimes(1);
+    expect(FakeIntersectionObserver.observing).toHaveLength(0);
   });
 });

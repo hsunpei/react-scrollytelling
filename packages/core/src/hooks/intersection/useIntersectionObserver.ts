@@ -9,6 +9,30 @@ export interface IntersectionObserverOptions {
 // extracted the default options to avoid re-rendering
 export const DEFAULT_INTERSECTION_OBS_OPTIONS: IntersectionObserverOptions = {};
 
+type OnObserve = (
+  entry: IntersectionObserverEntry,
+  disconnect: () => void
+) => void;
+
+interface Observed {
+  observer: IntersectionObserver;
+  element: Element;
+  options: IntersectionObserverOptions;
+  onObserve?: OnObserve;
+}
+
+/** Compares the values, because options written inline are a new object in every render */
+function hasSameValues(
+  a: IntersectionObserverOptions,
+  b: IntersectionObserverOptions
+) {
+  return (
+    a.root === b.root &&
+    a.rootMargin === b.rootMargin &&
+    `${a.threshold}` === `${b.threshold}`
+  );
+}
+
 /**
  * A hook which uses the IntersectionObserver API
  * to detect when the section is visible in the viewport.
@@ -19,40 +43,57 @@ export function useIntersectionObserver(
   sectionRef: React.RefObject<Element | null>,
   options: IntersectionObserverOptions = DEFAULT_INTERSECTION_OBS_OPTIONS,
   shouldObserve = true,
-  onObserve?: (entry: IntersectionObserverEntry, disconnect: () => void) => void
+  onObserve?: OnObserve
 ) {
-  const observerRef = useRef<IntersectionObserver | null>(null);
+  const observedRef = useRef<Observed | null>(null);
 
   const disconnect = useCallback(() => {
-    if (observerRef.current) {
-      observerRef.current.disconnect();
-    }
+    observedRef.current?.observer.disconnect();
   }, []);
 
-  // use IntersectionObserver to detect when the section is visible in the viewport
+  // Use IntersectionObserver to detect when the section is visible in the viewport.
+  // It runs after every render, because a ref does not tell when its element changes.
   useEffect(() => {
     // jsdom does not have it
-    if (typeof IntersectionObserver !== "undefined" && shouldObserve) {
-      observerRef.current = new IntersectionObserver((entries) => {
-        if (onObserve) {
-          // the last entry is the newest
-          onObserve(entries[entries.length - 1], disconnect);
-        }
-      }, options);
+    if (typeof IntersectionObserver === "undefined") return;
 
-      const sectionElement = sectionRef.current;
-
-      if (sectionElement) {
-        observerRef.current.observe(sectionElement);
-      }
-
-      return () => {
-        if (observerRef.current && sectionElement) {
-          observerRef.current.unobserve(sectionElement);
-        }
-      };
+    if (!shouldObserve) {
+      disconnect();
+      observedRef.current = null;
+      return;
     }
-  }, [sectionRef, options, shouldObserve, onObserve, disconnect]);
+
+    const element = sectionRef.current;
+    // keep observing a removed element, to be told that it left the viewport
+    if (!element) return;
+
+    const observed = observedRef.current;
+    if (
+      observed?.element === element &&
+      observed.onObserve === onObserve &&
+      hasSameValues(observed.options, options)
+    ) {
+      return;
+    }
+
+    disconnect();
+    const observer = new IntersectionObserver((entries) => {
+      // Safari can still report after disconnect()
+      if (observedRef.current?.observer !== observer) return;
+
+      // the last entry is the newest
+      onObserve?.(entries[entries.length - 1], disconnect);
+    }, options);
+    observedRef.current = { observer, element, options, onObserve };
+    observer.observe(element);
+  });
+
+  useEffect(() => {
+    return () => {
+      disconnect();
+      observedRef.current = null;
+    };
+  }, [disconnect]);
 
   return { disconnect };
 }
