@@ -25,7 +25,8 @@ export function getScrollPosition() {
 }
 
 export function clampScrolledRatio(ratio: number) {
-  if (ratio < 0) {
+  // a section without a height can give NaN
+  if (ratio < 0 || Number.isNaN(ratio)) {
     return 0;
   }
   if (ratio > 1) {
