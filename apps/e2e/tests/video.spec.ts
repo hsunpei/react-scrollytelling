@@ -158,8 +158,9 @@ test.describe("Video seeking", () => {
     expect(cutShort(log)).toEqual([]);
   });
 
-  test("a time set before the video loads waits for its first seek, then is sought", async ({
+  test("a time set before the video loads is sought, whatever the browser seeks to first", async ({
     page,
+    browserName,
   }) => {
     // Older than the seek timeout, so the browser's own first seek would count as stuck.
     await page.waitForFunction(
@@ -170,16 +171,20 @@ test.describe("Video seeking", () => {
     await settleOn(page, "props", 1.2);
 
     const log = await readLog(page, "props");
-    // The browser is still on its own seek to #t=0.1 when the metadata arrives.
+    expect(cutShort(log)).toEqual([]);
+
+    // Safari starts its own seek to #t=0.1 later, over the first write, so it can take a second one.
+    if (browserName !== "chromium") return;
+    // Chromium is still on it when the metadata arrives.
     expect(log.loads.map((load) => load.seeking)).toEqual([true]);
     expect(log.writes.map((write) => write.time)).toEqual([1.2]);
-    expect(cutShort(log)).toEqual([]);
   });
 
   test("the props follow time over ratio", async ({ page }) => {
     await page.getByTestId("show-props").click();
     await settleOn(page, "props", 1.2);
     const duration = await durationOf(page, "props");
+    const start = (await readLog(page, "props")).writes.length;
 
     await page.getByTestId("props-time").click();
     await settleOn(page, "props", 0.6);
@@ -191,8 +196,7 @@ test.describe("Video seeking", () => {
     await settleOn(page, "props", 0.9);
 
     const log = await readLog(page, "props");
-    expect(log.writes.map((write) => write.time)).toEqual([
-      1.2,
+    expect(log.writes.slice(start).map((write) => write.time)).toEqual([
       0.6,
       0.75 * duration,
       0.9,

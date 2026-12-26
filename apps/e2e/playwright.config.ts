@@ -16,6 +16,8 @@ export default defineConfig({
       name: "chromium",
       use: { ...devices["Desktop Chrome"], channel: "chromium-headless-shell" },
     },
+    // the engine of Safari
+    { name: "webkit", use: { ...devices["Desktop Safari"] } },
   ],
   webServer: {
     command: "pnpm run dev",
