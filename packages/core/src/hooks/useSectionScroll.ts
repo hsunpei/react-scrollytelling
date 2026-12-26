@@ -74,11 +74,22 @@ export function useSectionScroll(
    * It is kept in a ref to add the scroll listener only once.
    */
   const isIntersectingRef = useRef(false);
+  const resizeObserverRef = useRef<ResizeObserver | null>(null);
 
   const onObserve = useCallback(
-    ({ isIntersecting }: IntersectionObserverEntry) => {
+    ({ isIntersecting, target }: IntersectionObserverEntry) => {
       isIntersectingRef.current = isIntersecting;
       onPageScroll(isIntersecting);
+
+      const resizeObserver = resizeObserverRef.current;
+      resizeObserver?.disconnect();
+      if (!isIntersecting) return;
+
+      // Content that changes height moves the section without a scroll event.
+      // The elements around it are observed too, because `body` can have a fixed height.
+      for (let el: Element | null = target; el; el = el.parentElement) {
+        resizeObserver?.observe(el);
+      }
     },
     [onPageScroll]
   );
@@ -94,6 +105,19 @@ export function useSectionScroll(
     };
 
     window.addEventListener("scroll", listener, { passive: true });
-    return () => window.removeEventListener("scroll", listener);
+    window.addEventListener("resize", listener, { passive: true });
+    // in-app browsers may only fire the resize event of visualViewport
+    window.visualViewport?.addEventListener("resize", listener);
+
+    if (typeof ResizeObserver !== "undefined") {
+      resizeObserverRef.current = new ResizeObserver(listener);
+    }
+
+    return () => {
+      window.removeEventListener("scroll", listener);
+      window.removeEventListener("resize", listener);
+      window.visualViewport?.removeEventListener("resize", listener);
+      resizeObserverRef.current?.disconnect();
+    };
   }, [onPageScroll, shouldObserve]);
 }
