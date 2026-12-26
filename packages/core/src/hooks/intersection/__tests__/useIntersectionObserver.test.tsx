@@ -192,6 +192,16 @@ describe("the observer", () => {
     expect(FakeIntersectionObserver.observing[0]?.options).toBe(options);
   });
 
+  it("accepts `null` as the options", () => {
+    const options = null as unknown as undefined;
+    const view = render(<InView options={options} />);
+    view.rerender(<InView options={options} />);
+    FakeIntersectionObserver.see(box(), true);
+
+    expect(shown()).toBe("in");
+    expect(FakeIntersectionObserver.all).toHaveLength(1);
+  });
+
   it("stays off after `disconnect()`, also when the component renders again", () => {
     const onObserve = jest.fn(
       (_entry: IntersectionObserverEntry, disconnect: () => void) =>

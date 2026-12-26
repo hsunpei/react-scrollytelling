@@ -41,11 +41,14 @@ function hasSameValues(
  */
 export function useIntersectionObserver(
   sectionRef: React.RefObject<Element | null>,
-  options: IntersectionObserverOptions = DEFAULT_INTERSECTION_OBS_OPTIONS,
+  options?: IntersectionObserverOptions,
   shouldObserve = true,
   onObserve?: OnObserve
 ) {
   const observedRef = useRef<Observed | null>(null);
+
+  // `new IntersectionObserver()` accepts `null` too
+  const observerOptions = options ?? DEFAULT_INTERSECTION_OBS_OPTIONS;
 
   const disconnect = useCallback(() => {
     observedRef.current?.observer.disconnect();
@@ -71,7 +74,7 @@ export function useIntersectionObserver(
     if (
       observed?.element === element &&
       observed.onObserve === onObserve &&
-      hasSameValues(observed.options, options)
+      hasSameValues(observed.options, observerOptions)
     ) {
       return;
     }
@@ -83,8 +86,13 @@ export function useIntersectionObserver(
 
       // all of them, because an element can enter and leave between two reports
       entries.forEach((entry) => onObserve?.(entry, disconnect));
-    }, options);
-    observedRef.current = { observer, element, options, onObserve };
+    }, observerOptions);
+    observedRef.current = {
+      observer,
+      element,
+      options: observerOptions,
+      onObserve,
+    };
     observer.observe(element);
   });
 
