@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useCallback, useRef, useState } from "react";
 import { act, render, screen } from "@testing-library/react";
 
 import {
@@ -218,6 +218,39 @@ describe("the observer", () => {
 
     expect(onObserve).toHaveBeenCalledTimes(1);
     expect(FakeIntersectionObserver.observing).toHaveLength(0);
+  });
+
+  it("stays off after `disconnect()` when the element is replaced", () => {
+    const Lazy = () => {
+      const ref = useRef<HTMLDivElement>(null);
+      const [isSeen, setIsSeen] = useState(false);
+      const onObserve = useCallback(
+        (entry: IntersectionObserverEntry, disconnect: () => void) => {
+          setIsSeen(entry.isIntersecting);
+          if (entry.isIntersecting) disconnect();
+        },
+        []
+      );
+      useIntersectionObserver(ref, undefined, true, onObserve);
+      return (
+        <div
+          key={isSeen ? "content" : "placeholder"}
+          ref={ref}
+          data-testid="box"
+        >
+          <output>{isSeen ? "content" : "placeholder"}</output>
+        </div>
+      );
+    };
+    render(<Lazy />);
+    const placeholder = box();
+    const [observer] = FakeIntersectionObserver.all;
+    observer?.report(placeholder, true);
+    expect(FakeIntersectionObserver.observing).toHaveLength(0);
+
+    // Safari can still report after disconnect()
+    observer?.report(placeholder, false);
+    expect(shown()).toBe("content");
   });
 });
 

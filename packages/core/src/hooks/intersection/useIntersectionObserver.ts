@@ -19,6 +19,9 @@ interface Observed {
   element: Element;
   options: IntersectionObserverOptions;
   onObserve?: OnObserve;
+
+  /** Whether the component has called `disconnect()` */
+  isStopped: boolean;
 }
 
 /** Compares the values, because options written inline are a new object in every render */
@@ -51,7 +54,11 @@ export function useIntersectionObserver(
   const observerOptions = options ?? DEFAULT_INTERSECTION_OBS_OPTIONS;
 
   const disconnect = useCallback(() => {
-    observedRef.current?.observer.disconnect();
+    const observed = observedRef.current;
+    if (!observed) return;
+
+    observed.observer.disconnect();
+    observed.isStopped = true;
   }, []);
 
   // Use IntersectionObserver to detect when the section is visible in the viewport.
@@ -72,28 +79,32 @@ export function useIntersectionObserver(
 
     const observed = observedRef.current;
     if (
-      observed?.element === element &&
+      observed &&
       observed.onObserve === onObserve &&
-      hasSameValues(observed.options, observerOptions)
+      hasSameValues(observed.options, observerOptions) &&
+      // `disconnect()` is also for the element that replaces this one
+      (observed.element === element || observed.isStopped)
     ) {
       return;
     }
 
     disconnect();
-    const observer = new IntersectionObserver((entries) => {
-      // Safari can still report after disconnect()
-      if (observedRef.current?.observer !== observer) return;
-
-      // all of them, because an element can enter and leave between two reports
-      entries.forEach((entry) => onObserve?.(entry, disconnect));
-    }, observerOptions);
-    observedRef.current = {
-      observer,
+    const next: Observed = {
+      observer: new IntersectionObserver((entries) => {
+        // all of them, because an element can enter and leave between two reports
+        for (const entry of entries) {
+          // Safari can still report after disconnect()
+          if (observedRef.current !== next || next.isStopped) return;
+          onObserve?.(entry, disconnect);
+        }
+      }, observerOptions),
       element,
       options: observerOptions,
       onObserve,
+      isStopped: false,
     };
-    observer.observe(element);
+    observedRef.current = next;
+    next.observer.observe(element);
   });
 
   useEffect(() => {
