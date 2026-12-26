@@ -27,8 +27,10 @@ export function useElementEffect(
 
   // It runs after every render, because a ref does not tell when its element changes.
   useEffect(() => {
-    const element = ref.current;
     const running = runningRef.current;
+    // React also empties the ref while the content of an element is loading again in a <Suspense>
+    const isHidden = !ref.current && running?.element.isConnected;
+    const element = isHidden ? running.element : ref.current;
     if (running && running.element === element && running.effect === effect) {
       return;
     }

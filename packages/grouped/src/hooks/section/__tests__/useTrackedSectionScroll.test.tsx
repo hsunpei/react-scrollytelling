@@ -1,4 +1,4 @@
-import { createRef, useEffect, useState } from "react";
+import { createRef, Suspense, use, useEffect, useState } from "react";
 import { act, render } from "@testing-library/react";
 import {
   type SectionScrollInfo,
@@ -233,6 +233,52 @@ describe("a section that is tracked", () => {
 
     view.rerender(<Section isLoaded={false} />);
     expect(tracked()).toBeUndefined();
+  });
+
+  it("stays while its content is loading again", async () => {
+    const loading = new Promise<void>(() => {});
+    const Content = ({ isLoading }: { isLoading: boolean }) => {
+      if (isLoading) use(loading);
+      return <p>Content</p>;
+    };
+    const Chapter = ({
+      id = "section-1",
+      isLoading = false,
+    }: {
+      id?: string;
+      isLoading?: boolean;
+    }) => {
+      useTrackedSectionScroll(ref, id);
+      return (
+        <Suspense fallback="Loading">
+          <div ref={ref}>
+            <Content isLoading={isLoading} />
+          </div>
+        </Suspense>
+      );
+    };
+    const view = render(<Chapter />);
+    const change = (chapter: React.ReactNode) =>
+      act(async () => view.rerender(chapter));
+
+    await change(<Chapter isLoading />);
+    // React hides the section, and empties the ref until the content is there
+    expect(ref.current).toBeNull();
+    expect(tracked()).toBeDefined();
+
+    await change(<Chapter id="section-2" isLoading />);
+    expect(tracked()).toBeUndefined();
+
+    await change(<Chapter id="section-2" />);
+    const onObserve = jest.mocked(useIntersectionObserver).mock.lastCall?.[3];
+    onObserve?.(
+      { isIntersecting: true } as IntersectionObserverEntry,
+      jest.fn()
+    );
+    expect(trackedSections.getSection("section-2")).toBeDefined();
+
+    view.unmount();
+    expect(trackedSections.getSection("section-2")).toBeUndefined();
   });
 
   it("is left out while `shouldObserve` is false", () => {
