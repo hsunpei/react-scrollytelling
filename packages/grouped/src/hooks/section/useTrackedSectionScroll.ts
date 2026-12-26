@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from "react";
+import { useCallback } from "react";
 
 import {
   DEFAULT_INTERSECTION_OBS_OPTIONS,
@@ -10,6 +10,7 @@ import {
 } from "@react-scrollytelling/core";
 
 import { useScrollytelling } from "../grouped/useScrollytelling";
+import { useElementEffect } from "../useElementEffect";
 import { useNewestCallback } from "../useNewestCallback";
 
 /**
@@ -63,39 +64,35 @@ export function useTrackedSectionScroll(
     if (offsets) trackedSections.updateOffsets(sectionID, offsets);
   }, [readOffsets, sectionID, trackedSections]);
 
-  // Register the section in trackedSections on mount to allow initial closest section detection
-  useEffect(() => {
-    register();
+  const track = useCallback(
+    (element: Element) => {
+      // Register the section in trackedSections to allow initial closest section detection
+      register();
 
-    return () => {
-      trackedSections.unregisterSection(sectionID);
-    };
-  }, [register, sectionID, trackedSections]);
+      // Measure the section again when it is resized or moved,
+      // e.g. when a mobile browser hides its toolbars while scrolling.
+      // In-app browsers may only fire the resize event of visualViewport.
+      const onViewportChange = () => remeasure();
 
-  // Measure the section again when it is resized or moved,
-  // e.g. when a mobile browser hides its toolbars while scrolling.
-  // In-app browsers may only fire the resize event of visualViewport.
-  useEffect(() => {
-    const element = sectionRef.current;
-    if (!element || typeof window === "undefined") return;
+      const observer =
+        typeof ResizeObserver === "undefined"
+          ? null
+          : new ResizeObserver(onViewportChange);
+      observer?.observe(element);
 
-    const onViewportChange = () => remeasure();
+      window.addEventListener("resize", onViewportChange, { passive: true });
+      window.visualViewport?.addEventListener("resize", onViewportChange);
 
-    const observer =
-      typeof ResizeObserver === "undefined"
-        ? null
-        : new ResizeObserver(onViewportChange);
-    observer?.observe(element);
-
-    window.addEventListener("resize", onViewportChange, { passive: true });
-    window.visualViewport?.addEventListener("resize", onViewportChange);
-
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener("resize", onViewportChange);
-      window.visualViewport?.removeEventListener("resize", onViewportChange);
-    };
-  }, [remeasure, sectionRef]);
+      return () => {
+        observer?.disconnect();
+        window.removeEventListener("resize", onViewportChange);
+        window.visualViewport?.removeEventListener("resize", onViewportChange);
+        trackedSections.unregisterSection(sectionID);
+      };
+    },
+    [register, remeasure, sectionID, trackedSections]
+  );
+  useElementEffect(sectionRef, track);
 
   const onObserve = useCallback(
     ({ isIntersecting }: IntersectionObserverEntry) => {

@@ -194,13 +194,14 @@ describe("a section that is tracked", () => {
   };
 
   interface SectionProps {
+    isLoaded?: boolean;
     onScroll?: (scrollInfo: SectionScrollInfo) => void;
   }
 
   const ref = createRef<HTMLDivElement>();
-  const Section = ({ onScroll }: SectionProps) => {
+  const Section = ({ isLoaded = true, onScroll }: SectionProps) => {
     useTrackedSectionScroll(ref, "section-1", onScroll);
-    return <div ref={ref} />;
+    return isLoaded && <div ref={ref} />;
   };
 
   beforeEach(() => {
@@ -213,6 +214,20 @@ describe("a section that is tracked", () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
+  });
+
+  it("can appear after the first render, and be removed", () => {
+    const view = render(<Section isLoaded={false} />);
+    expect(tracked()).toBeUndefined();
+
+    view.rerender(<Section />);
+    expect(tracked()?.sectionBottom).toBe(600);
+    setViewportHeight(500, 0);
+    window.dispatchEvent(new Event("resize"));
+    expect(tracked()?.sectionBottom).toBe(500);
+
+    view.rerender(<Section isLoaded={false} />);
+    expect(tracked()).toBeUndefined();
   });
 
   it("can keep its progress in a state with an inline callback", () => {
