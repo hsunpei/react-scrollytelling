@@ -252,6 +252,59 @@ describe("sticky sections that lie on top of each other", () => {
   });
 });
 
+describe("sections in a list", () => {
+  interface ListProps {
+    names: string[];
+    children: (name: string, index: number) => ReactNode;
+  }
+
+  function mountList({ names, children }: ListProps) {
+    const onChange = jest.fn<void, [ActiveSectionScrollInfo]>();
+    const list = (items: string[]) => (
+      <ScrollytellingProvider>
+        <Observer onChange={onChange} />
+        {items.map(children)}
+      </ScrollytellingProvider>
+    );
+    const runFrames = () => act(() => void jest.runAllTimers());
+    const view = render(list(names));
+    runFrames();
+    return {
+      active: () => onChange.mock.lastCall?.[0],
+      change: (items: string[]) => {
+        view.rerender(list(items));
+        runFrames();
+      },
+    };
+  }
+
+  it("keep their ids when these are the index, and one is added in front", () => {
+    const { active, change } = mountList({
+      names: ["a", "b", "c"],
+      children: (name, index) => (
+        <Section key={name} id={`${index}`} index={index} />
+      ),
+    });
+    expect(active()).toMatchObject({ trackingId: "1", scrolledRatio: 0.5 });
+
+    change(["z", "a", "b", "c"]);
+    expect(active()).toMatchObject({ trackingId: "1", scrolledRatio: 0.5 });
+  });
+
+  it("keep their ids when the index is the key, and the first is removed", () => {
+    const { active, change } = mountList({
+      names: ["a", "b", "c", "d"],
+      children: (name, index) => (
+        <Section key={index} id={name} index={index} />
+      ),
+    });
+    expect(active()).toMatchObject({ trackingId: "b" });
+
+    change(["b", "c", "d"]);
+    expect(active()).toMatchObject({ trackingId: "c", scrolledRatio: 0.5 });
+  });
+});
+
 describe("a component that follows the active section", () => {
   it("is told where the section is when it mounts after the scroll", () => {
     const { active, add } = mountStory();

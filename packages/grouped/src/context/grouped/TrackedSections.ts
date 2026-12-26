@@ -133,8 +133,21 @@ export class TrackedSections {
     this.onNewSectionAdded?.(sectionID);
   };
 
-  /** Fully unregister a section (e.g. on unmount). Removes from both maps. */
-  unregisterSection = (sectionID: string) => {
+  /**
+   * Fully unregister a section (e.g. on unmount). Removes from both maps.
+   * @param measure - Leaves the section alone when it has another `measure`.
+   * In a list, the id can already belong to the next section.
+   */
+  unregisterSection = (
+    sectionID: string,
+    measure?: TrackedSectionInfo["measure"]
+  ) => {
+    if (
+      measure &&
+      this.registeredSections.get(sectionID)?.measure !== measure
+    ) {
+      return;
+    }
     this.registeredSections.delete(sectionID);
     this.untrackSection(sectionID);
   };

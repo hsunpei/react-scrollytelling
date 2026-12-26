@@ -87,10 +87,10 @@ export function useTrackedSectionScroll(
         observer?.disconnect();
         window.removeEventListener("resize", onViewportChange);
         window.visualViewport?.removeEventListener("resize", onViewportChange);
-        trackedSections.unregisterSection(sectionID);
+        trackedSections.unregisterSection(sectionID, readOffsets);
       };
     },
-    [register, remeasure, sectionID, trackedSections]
+    [readOffsets, register, remeasure, sectionID, trackedSections]
   );
   useElementEffect(sectionRef, shouldObserve ? track : null);
 
