@@ -141,15 +141,14 @@ export const VideoWithImperativeHandle = React.memo(
         const current = targetRef.current ?? video.currentTime;
         if (Math.abs(current - next) <= SEEK_TOLERANCE_S) return;
 
-        let isBusy = video.seeking;
         // Safari can show no picture, or an old one, when it seeks in a WebM before
         // the position or the first frame has loaded. It loads a WebM from the start
         // on, and progress and suspend run this again.
-        if (isWebmInSafari(video)) {
-          const isLoading = video.networkState === video.NETWORK_LOADING;
-          if (isLoading && !hasLoaded(video, next)) return;
-          isBusy ||= video.readyState < video.HAVE_CURRENT_DATA;
-        }
+        const isSafariWebm = isWebmInSafari(video);
+        const isLoading = video.networkState === video.NETWORK_LOADING;
+        if (isSafariWebm && isLoading && !hasLoaded(video, next)) return;
+        const hasNoFrame = video.readyState < video.HAVE_CURRENT_DATA;
+        const isBusy = video.seeking || (isSafariWebm && hasNoFrame);
 
         // The browser may already be seeking a new source to #t=0.1; that seek
         // counts as just started.
