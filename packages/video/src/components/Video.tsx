@@ -89,6 +89,22 @@ const SEEK_TIMEOUT_MS = 500;
 
 type Position = { time: number } | { ratio: number };
 
+/** Safari needs this much of a WebM after a position to show its frame. */
+const SAFARI_MARGIN_S = 0.1;
+
+function isWebmInSafari(video: HTMLVideoElement) {
+  const webm = video.querySelector<HTMLSourceElement>("[type='video/webm']");
+  return video.currentSrc === webm?.src && navigator.vendor.startsWith("Apple");
+}
+
+function hasLoaded({ buffered, duration }: HTMLVideoElement, time: number) {
+  const end = Math.min(time + SAFARI_MARGIN_S, duration);
+  for (let i = 0; i < buffered.length; i++) {
+    if (buffered.start(i) <= time && end <= buffered.end(i)) return true;
+  }
+  return false;
+}
+
 export const VideoWithImperativeHandle = React.memo(
   React.forwardRef<VideoRef, VideoProps>(
     (
@@ -102,7 +118,8 @@ export const VideoWithImperativeHandle = React.memo(
       const wantedRef = useRef<Position | null>(null);
       /** The time last given to the browser, or null until a source's first seek. */
       const targetRef = useRef<number | null>(null);
-      const seekStartedRef = useRef(0);
+      /** When the running seek started, or null until a source is first found busy. */
+      const seekStartedRef = useRef<number | null>(null);
       const retryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
       const seekRef = useRef<() => void>(() => {});
 
@@ -124,8 +141,22 @@ export const VideoWithImperativeHandle = React.memo(
         const current = targetRef.current ?? video.currentTime;
         if (Math.abs(current - next) <= SEEK_TOLERANCE_S) return;
 
-        const running = performance.now() - seekStartedRef.current;
-        if (video.seeking && running < SEEK_TIMEOUT_MS) {
+        // Safari can show no picture, or an old one, when it seeks in a WebM before
+        // the position or the first frame has loaded. It loads a WebM from the start
+        // on, and progress and suspend run this again.
+        const isSafariWebm = isWebmInSafari(video);
+        const isLoading = video.networkState === video.NETWORK_LOADING;
+        if (isSafariWebm && isLoading && !hasLoaded(video, next)) return;
+        const hasNoFrame = video.readyState < video.HAVE_CURRENT_DATA;
+        const isBusy = video.seeking || (isSafariWebm && hasNoFrame);
+
+        // The browser may already be seeking a new source to #t=0.1; that seek
+        // counts as just started.
+        const now = performance.now();
+        const startedAt = seekStartedRef.current ?? now;
+        const running = now - startedAt;
+        if (isBusy && running < SEEK_TIMEOUT_MS) {
+          seekStartedRef.current = startedAt;
           // seeked normally runs this again; the timer covers a seek that never ends.
           if (retryRef.current === null) {
             retryRef.current = setTimeout(() => {
@@ -138,7 +169,7 @@ export const VideoWithImperativeHandle = React.memo(
 
         video.currentTime = next;
         targetRef.current = next;
-        seekStartedRef.current = performance.now();
+        seekStartedRef.current = now;
       }, []);
 
       useEffect(() => {
@@ -149,12 +180,18 @@ export const VideoWithImperativeHandle = React.memo(
         };
       }, [seek]);
 
-      // The browser may already be seeking a new source to #t=0.1; that seek
-      // counts as just started.
       const handleLoadedMetadata = useCallback(() => {
         targetRef.current = null;
-        seekStartedRef.current = performance.now();
+        seekStartedRef.current = null;
         seek();
+      }, [seek]);
+
+      // Safari only starts its own seek to #t=0.1 here, over the one from above.
+      // Without a target, this seek and the next seeked compare with where the video really is.
+      const handleLoadedData = useCallback(() => {
+        targetRef.current = null;
+        seek();
+        targetRef.current = null;
       }, [seek]);
 
       const ask = useCallback(
@@ -177,13 +214,42 @@ export const VideoWithImperativeHandle = React.memo(
         [ask]
       );
 
+      // Another event can come before the one about the metadata of a new source.
+      const handleLoadStart = useCallback(() => {
+        seekStartedRef.current = null;
+        setIsLoading(true);
+      }, []);
+
       const handleWaiting = useCallback(() => {
         setIsLoading(true);
       }, []);
 
-      const handleCanPlay = useCallback(() => {
+      const handleLoadEnd = useCallback(() => {
         setIsLoading(false);
       }, []);
+
+      // On a page from a server, the video can be loaded before React listens to its events.
+      useEffect(() => {
+        const frame = requestAnimationFrame(() => {
+          const video = videoRef.current;
+          if (!video) return;
+          const canPlay = video.readyState >= video.HAVE_FUTURE_DATA;
+          // A new video may still have no source either, but it has not tried one.
+          const hasFailed =
+            video.networkState === video.NETWORK_NO_SOURCE &&
+            video.currentSrc !== "";
+          if (canPlay || hasFailed) handleLoadEnd();
+        });
+        return () => cancelAnimationFrame(frame);
+      }, [handleLoadEnd]);
+
+      const handleError = useCallback(
+        ({ target, currentTarget }: React.SyntheticEvent) => {
+          // React also passes on the errors of the sources
+          if (target === currentTarget) handleLoadEnd();
+        },
+        [handleLoadEnd]
+      );
 
       // #t=0.1 shows a first frame when there is no thumbnail.
       const sourceOf = (url: string) =>
@@ -207,15 +273,20 @@ export const VideoWithImperativeHandle = React.memo(
             controls={false}
             // preload the video
             preload="auto"
-            onLoadStart={handleWaiting}
+            onLoadStart={handleLoadStart}
             onLoadedMetadata={handleLoadedMetadata}
+            onLoadedData={handleLoadedData}
             onSeeked={seek}
+            onProgress={seek}
+            onSuspend={seek}
             onWaiting={handleWaiting}
-            onCanPlay={handleCanPlay}
+            onCanPlay={handleLoadEnd}
+            onError={handleError}
             poster={thumbnail}
           >
             {webm && <source src={webm} type="video/webm" />}
-            <source src={mp4} type="video/mp4" />
+            {/* The last source: the browser has nothing left to load after its error. */}
+            <source src={mp4} type="video/mp4" onError={handleLoadEnd} />
           </video>
           <div style={{ position: "absolute", inset: 0 }}>
             {isLoading && loadingOverlay}

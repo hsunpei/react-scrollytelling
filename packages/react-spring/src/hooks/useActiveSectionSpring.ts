@@ -12,7 +12,7 @@ import { SpringValue } from "@react-spring/web";
  * through ScrollytellingProvider.
  * It invokes the onActiveSectionChange when the active section changes.
  * Returns the Spring value (react-spring) of the section scroll.
- * @param onActiveSectionChange - The callback needs to be memoized
+ * @param onActiveSectionChange - The newest callback is always used, so it can be written inline
  * @returns The trackingId of the active section and the Spring value of the section scroll
  */
 export function useActiveSectionSpring(

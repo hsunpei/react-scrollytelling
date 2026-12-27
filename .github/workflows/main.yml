@@ -13,7 +13,31 @@ permissions:
   id-token: write
   packages: read
 
+# The rules of `main` on GitHub ask for `checks` and `e2e` by their names.
 jobs:
+  # ── Linter and unit tests ──────────────────────────────────────
+  # The unit tests run on the source, so nothing has to be built first.
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.29.3
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "pnpm"
+      - name: 💿 Install packages
+        run: pnpm install --frozen-lockfile
+      - name: 🧹 Run the linter
+        run: pnpm lint
+      - name: 🧪 Run the unit tests
+        run: pnpm test
+
   # ── E2E tests ──────────────────────────────────────────────────
   # Runs inside the official Playwright image so the browsers are
   # pre-installed — this avoids the `playwright install` hang on
@@ -52,7 +76,7 @@ jobs:
 
   build-and-publish:
     runs-on: ubuntu-latest
-    needs: e2e # only publish/deploy once the e2e suite passes
+    needs: [checks, e2e] # only publish/deploy once all tests pass
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

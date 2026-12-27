@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.6.3](https://github.com/hsunpei/react-scrollytelling/compare/v0.6.2...v0.6.3) (2026-12-26)
+
+
+### Bug Fixes
+
+* **grouped:** stop the endless renders with inline callbacks ([1cb5f4c](https://github.com/hsunpei/react-scrollytelling/commit/1cb5f4c4f9de18a67cd0bb93ff79d8cdd573a055))
+
+
+
+
+
 ## [0.6.2](https://github.com/hsunpei/react-scrollytelling/compare/v0.6.1...v0.6.2) (2026-12-25)
 
 

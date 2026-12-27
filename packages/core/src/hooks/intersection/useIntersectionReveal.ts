@@ -1,4 +1,4 @@
-import { useCallback, useState, useRef } from "react";
+import { useCallback, useState } from "react";
 
 import {
   DEFAULT_INTERSECTION_OBS_OPTIONS,
@@ -15,16 +15,15 @@ export function useIntersectionReveal(
   trackOnce = false,
   options: IntersectionObserverOptions = DEFAULT_INTERSECTION_OBS_OPTIONS
 ) {
-  const preIntersecting = useRef(false);
   const [isIntersecting, setIsIntersecting] = useState<boolean>(false);
 
   const onObserve = useCallback(
     (entry: IntersectionObserverEntry, disconnect: () => void) => {
-      const curIntersecting = entry.isIntersecting;
-      setIsIntersecting(curIntersecting);
-
-      if (trackOnce && !preIntersecting.current && curIntersecting) {
-        disconnect();
+      if (entry.isIntersecting) {
+        setIsIntersecting(true);
+        if (trackOnce) disconnect();
+      } else if (!trackOnce) {
+        setIsIntersecting(false);
       }
     },
     [trackOnce]

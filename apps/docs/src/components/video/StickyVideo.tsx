@@ -18,6 +18,7 @@ export const StickyVideo = ({ src }: StickyVideoProps) => {
 
   return (
     <StickyContainerTailwind
+      className="tw-scope"
       overlay={
         <>
           <section className="border-green-400" ref={sectionRef} style={{ height }}>

@@ -44,10 +44,7 @@ export const StickyContainerTailwind = ({
     BACKGROUND_HEIGHT_CLASS[backgroundUnit ?? viewportUnit];
 
   return (
-    <div
-      id="tw-scope"
-      className={className ? `relative ${className}` : "relative"}
-    >
+    <div className={className ? `relative ${className}` : "relative"}>
       {/* Background */}
       <div className="sticky top-0" style={{ paddingBottom: range }}>
         <div

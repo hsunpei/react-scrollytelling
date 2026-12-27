@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 
-type Who = "handle" | "props";
+type Who = "handle" | "props" | "slow";
 
 /** How long the component lets a running seek hold the next one back. */
 const SEEK_TIMEOUT_MS = 500;
@@ -74,6 +74,18 @@ async function settleOn(page: Page, who: Who, time: number) {
     [`[data-testid="${who}"] video`, time] as const
   );
   await page.waitForTimeout(300);
+}
+
+/** The picture a video shows, as a data URL. */
+function pictureOf(page: Page, who: Who) {
+  return page.evaluate((selector) => {
+    const video = document.querySelector<HTMLVideoElement>(selector)!;
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext("2d")!.drawImage(video, 0, 0);
+    return canvas.toDataURL();
+  }, `[data-testid="${who}"] video`);
 }
 
 async function readLog(page: Page, who: Who): Promise<Log> {
@@ -158,8 +170,9 @@ test.describe("Video seeking", () => {
     expect(cutShort(log)).toEqual([]);
   });
 
-  test("a time set before the video loads waits for its first seek, then is sought", async ({
+  test("a time set before the video loads is sought, whatever the browser seeks to first", async ({
     page,
+    browserName,
   }) => {
     // Older than the seek timeout, so the browser's own first seek would count as stuck.
     await page.waitForFunction(
@@ -170,16 +183,20 @@ test.describe("Video seeking", () => {
     await settleOn(page, "props", 1.2);
 
     const log = await readLog(page, "props");
-    // The browser is still on its own seek to #t=0.1 when the metadata arrives.
+    expect(cutShort(log)).toEqual([]);
+
+    // Safari starts its own seek to #t=0.1 later, over the first write, so it can take a second one.
+    if (browserName !== "chromium") return;
+    // Chromium is still on it when the metadata arrives.
     expect(log.loads.map((load) => load.seeking)).toEqual([true]);
     expect(log.writes.map((write) => write.time)).toEqual([1.2]);
-    expect(cutShort(log)).toEqual([]);
   });
 
   test("the props follow time over ratio", async ({ page }) => {
     await page.getByTestId("show-props").click();
     await settleOn(page, "props", 1.2);
     const duration = await durationOf(page, "props");
+    const start = (await readLog(page, "props")).writes.length;
 
     await page.getByTestId("props-time").click();
     await settleOn(page, "props", 0.6);
@@ -191,12 +208,57 @@ test.describe("Video seeking", () => {
     await settleOn(page, "props", 0.9);
 
     const log = await readLog(page, "props");
-    expect(log.writes.map((write) => write.time)).toEqual([
-      1.2,
+    expect(log.writes.slice(start).map((write) => write.time)).toEqual([
       0.6,
       0.75 * duration,
       0.9,
     ]);
     expect(cutShort(log)).toEqual([]);
   });
+});
+
+test("a position that loads later is shown", async ({ page }) => {
+  await page.goto("/video.html");
+  await page.getByTestId("show-props").click();
+  await page.getByTestId("show-slow").click();
+  await settleOn(page, "props", 1.2);
+  await settleOn(page, "slow", 1.2);
+
+  // Safari can end a seek and still show the first frame, or none.
+  const [first, fast, slow] = await Promise.all([
+    pictureOf(page, "handle"),
+    pictureOf(page, "props"),
+    pictureOf(page, "slow"),
+  ]);
+  expect(fast === first).toBe(false);
+  expect(slow === fast).toBe(true);
+});
+
+test("the loading overlay is there once, until the video has loaded", async ({
+  page,
+}) => {
+  await page.goto("/video.html");
+  await page.getByTestId("props").evaluate((props) => {
+    const seen: boolean[] = [];
+    Object.assign(window, { seen });
+    new MutationObserver(() => {
+      const isShown = props.textContent!.includes("Loading");
+      if (isShown !== seen.at(-1)) seen.push(isShown);
+    }).observe(props, { childList: true, subtree: true });
+  });
+
+  await page.getByTestId("show-props").click();
+  await settleOn(page, "props", 1.2);
+  const seen = await page.evaluate(
+    () => (window as unknown as { seen: boolean[] }).seen
+  );
+  expect(seen).toEqual([true, false]);
+});
+
+test("the loading overlay goes away when the file is missing", async ({
+  page,
+}) => {
+  await page.goto("/video.html");
+  await expect(page.getByTestId("missing").locator("video")).toBeAttached();
+  await expect(page.getByTestId("missing").getByText("Loading")).toHaveCount(0);
 });

@@ -17,6 +17,7 @@ import {
 
 import { ActiveSectionObservable } from "./ActiveSectionObservable";
 import {
+  type ActiveSectionScrollInfo,
   type ActiveSectionTracker,
   ScrollytellingContext,
 } from "./ScrollytellingContext";
@@ -51,32 +52,32 @@ export const ScrollytellingProvider = ({
   const activeSectionIdRef = useRef<string | null>(null);
   const activeSectionRatioRef = useRef<number | null>(null);
 
-  /** Record the distance to the bottom of the viewport */
-  const activeSectionBtmDistRef = useRef<number>(Infinity);
+  const activeSectionInfoRef = useRef<ActiveSectionScrollInfo | null>(null);
 
   // It is not throttled because handleScroll calls it, and scroll events already go through handleScrollThrottled.
   // Throttling it again would delay the update by one frame.
   const onActiveSectionUpdate = useCallback(
-    (
-      trackingId: string,
-      scrolledRatio: number,
-      viewportBtmDistance: number
-    ) => {
-      activeSectionIdRef.current = trackingId;
-      activeSectionRatioRef.current = scrolledRatio;
-      activeSectionBtmDistRef.current = viewportBtmDistance;
+    (info: ActiveSectionScrollInfo) => {
+      activeSectionIdRef.current = info.trackingId;
+      activeSectionRatioRef.current = info.scrolledRatio;
+      activeSectionInfoRef.current = info;
 
-      activeSectionObservable.notify({
-        trackingId,
-        scrolledRatio,
-        viewportBtmDistance,
-      });
+      activeSectionObservable.notify(info);
     },
     [activeSectionObservable]
   );
 
+  /** Get the top position of the wrapper in the page */
+  const readWrapperTop = useCallback(() => {
+    const rect = wrapperRef.current?.getBoundingClientRect();
+    return rect ? rect.top + getScrollPosition().scrollTop : null;
+  }, []);
+
   const handleScroll = useCallback(() => {
     const { scrollTop, windowHeight } = getScrollPosition();
+
+    // No observer notices that the wrapper moves on a page with a fixed height, e.g. `body { height: 100% }`.
+    trackedSections.followWrapper();
 
     const activeSectionId = trackedSections.findClosestToBottomId(
       scrollTop,
@@ -105,16 +106,26 @@ export const ScrollytellingProvider = ({
       }
 
       // notify the sections tracking the active section
-      onActiveSectionUpdate(activeSectionId!, ratio, distance);
+      onActiveSectionUpdate({
+        trackingId: activeSectionId!,
+        scrolledRatio: ratio,
+        viewportBtmDistance: distance,
+      });
+    } else {
+      // all the sections are removed or switched off
+      activeSectionIdRef.current = null;
+      activeSectionRatioRef.current = null;
+      activeSectionInfoRef.current = null;
     }
   }, [onActiveSectionUpdate, trackedSections]);
   const handleScrollThrottled = useRafThrottle(handleScroll);
 
   // Update the onNewSectionAdded callback when handleScrollThrottled changes.
   useEffect(() => {
+    trackedSections.updateReadWrapperTop(readWrapperTop);
     trackedSections.updateOnNewSectionAdded(handleScrollThrottled);
     handleScroll();
-  }, [trackedSections, handleScrollThrottled, handleScroll]);
+  }, [trackedSections, readWrapperTop, handleScrollThrottled, handleScroll]);
 
   // update the active section after the sections are measured again on resize
   useEffect(() => {
@@ -137,13 +148,19 @@ export const ScrollytellingProvider = ({
     const wrapper = wrapperRef.current;
     if (!wrapper || typeof ResizeObserver === "undefined") return;
 
-    const observer = new ResizeObserver(() => {
-      trackedSections.remeasureAll();
+    const observer = new ResizeObserver((entries) => {
+      const isMeasured = ({ target }: ResizeObserverEntry) =>
+        target === wrapper || target === document.body;
+      // the other elements only move the wrapper
+      if (entries.some(isMeasured)) trackedSections.remeasureAll();
       handleScrollThrottled();
     });
-    observer.observe(wrapper);
-    // for the content above the wrapper
+    // The page and the elements around the wrapper are for the content above it.
+    // The page alone is not enough, because it can have a fixed height.
     observer.observe(document.body);
+    for (let el: Element | null = wrapper; el; el = el.parentElement) {
+      observer.observe(el);
+    }
 
     return () => observer.disconnect();
   }, [handleScrollThrottled, trackedSections]);
@@ -170,6 +187,7 @@ export const ScrollytellingProvider = ({
     () => ({
       activeSectionIdRef,
       activeSectionRatioRef,
+      activeSectionInfoRef,
       subscribe: activeSectionObservable.subscribe,
       unsubscribe: activeSectionObservable.unsubscribe,
       trackedSections: trackedSections,
